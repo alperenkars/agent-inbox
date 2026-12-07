@@ -32,7 +32,7 @@ async function startReceiver(root){
   if(healthy(root))return 'subscribed';
   fs.rmSync(path.join(root,'receiver.stop'),{force:true});
   const log=fs.openSync(path.join(root,'receiver.log'),'a',0o600);
-  const bundled=process.versions.bun && /(?:\$bunfs|~BUN)/i.test(__filename);
+  const bundled=process.versions.bun && /(?:\$bunfs|~BUN)/i.test(process.argv[1]);
   const argv=bundled?['watch']:[process.argv[1],'watch'];
   const child=spawn(process.execPath,argv,{detached:true,windowsHide:true,stdio:['ignore',log,log]});
   child.unref();fs.closeSync(log);

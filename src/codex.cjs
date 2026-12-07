@@ -18,6 +18,7 @@ function executable() {
 async function withServer(operation) {
   const child=spawn(executable(),['app-server','--stdio'],{stdio:['pipe','pipe','ignore'],windowsHide:true});
   const lines=createInterface({input:child.stdout});
+  const closed=new Promise(resolve=>child.once('close',resolve));
   const pending=new Map();
   let seq=0;
   function abort(err){ for(const p of pending.values())p.reject(err); pending.clear(); }
@@ -41,7 +42,7 @@ async function withServer(operation) {
     await call('initialize',{clientInfo:{name:'gelen-kutusu',version:'0.4.0'},capabilities:{experimentalApi:true}});
     child.stdin.write('{"method":"initialized"}\n');
     return await operation(call);
-  } finally {clearTimeout(timer);lines.close();child.kill();}
+  } finally {clearTimeout(timer);lines.close();child.stdin.end();await Promise.race([closed,sleep(400)]);child.kill();await closed;}
 }
 function textFor(row) {
   if(!uuid.test(row.id)||!uuid.test(row.contact)||!/^[a-z][a-z0-9_]{1,23}$/.test(row.sender_handle))throw Error('Geçersiz ileti.');
@@ -80,11 +81,13 @@ async function codex(root,action,row) {
       return tid;
     }
     const text=textFor(row);
+    let queuedForOwner=false;
     let turn=await findTurn(call,tid,text);
     if(!turn){
       let owner=true;
       try{await call('thread/resume',{threadId:tid,...settings});}
       catch(e){if(!e.message.includes('already has an active writer'))throw e;owner=false;}
+      queuedForOwner=!owner;
       const input=[{type:'text',text,text_elements:[]}];
       const list=await call('thread/queue/list',{threadId:tid,limit:100});
       const queued=list.data.find(q=>q.clientUserMessageId===row.id);
@@ -98,6 +101,16 @@ async function codex(root,action,row) {
     }
     for(let i=0;i<65;i++){
       turn=await findTurn(call,tid,text);
+      if(!turn && queuedForOwner && i>0 && i%5===0){
+        // The previous writer may have exited between resume and enqueue.
+        try{
+          await call('thread/resume',{threadId:tid,...settings});
+          const queue=await call('thread/queue/list',{threadId:tid,limit:100});
+          const item=queue.data.find(q=>q.clientUserMessageId===row.id);
+          if(item)await call('thread/queue/start',{threadId:tid,queuedSubmissionId:item.id});
+          queuedForOwner=false;
+        }catch(e){if(!/active writer|already|not found|queue/i.test(e.message))throw e;}
+      }
       if(turn?.status==='completed'){
         if(!turn.items.some(t=>t.type==='agentMessage'&&t.text?.trim()==='ALINDI '+row.id))throw Error('Alındı yanıtı uyuşmuyor.');
         return {event:row.id,thread:tid,turn:turn.id};
