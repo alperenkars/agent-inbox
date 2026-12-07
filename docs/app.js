@@ -1,0 +1,29 @@
+// Only deployment-owned config may name an installation source.
+async function inviteHandoff() {
+  const token = location.hash.slice(1);
+  if (location.search || !/^[a-f0-9]{64}$/.test(token)) throw Error('Davet bağlantısı geçersiz.');
+  const res = await fetch('./config.json', {cache: 'no-store'});
+  if (!res.ok) throw Error('Davet hizmeti henüz yapılandırılmadı.');
+  const {url, publishableKey, marketplaceRepo, marketplaceCommit} = await res.json();
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(marketplaceRepo || '') ||
+      !/^[a-f0-9]{40}$/.test(marketplaceCommit || '')) throw Error('Eklenti dağıtımı henüz hazır değil.');
+  const preview = await fetch(new URL('/rest/v1/rpc/gk_preview_invite', url), {
+    method:'POST', headers:{apikey:publishableKey,'Content-Type':'application/json'},
+    body:JSON.stringify({p_token:token})
+  });
+  if (!preview.ok) throw Error('Davet şu anda kontrol edilemiyor.');
+  const peer = await preview.json();
+  if (!/^[a-z][a-z0-9_]{1,23}$/.test(peer || '')) throw Error('Davet kullanılmış veya süresi dolmuş.');
+  const prompt = [
+    '@'+peer+' ile Codex içinde mesajlaşmak için bu daveti kabul etmek istiyorum.',
+    'Gelen Kutusu eklentisi kurulu değilse '+marketplaceRepo+' deposunun '+marketplaceCommit+' sürümünden Codex eklentisi olarak kur.',
+    'Kendi cihazım için gelen kutusunu hazırla, sabitle ve gelen mesajları alabilmem için yerel alıcıyı başlat.',
+    'Davet bağlantım: '+location.href
+  ].join('\n');
+  const link = document.getElementById('open');
+  link.href='codex://new?'+new URLSearchParams({prompt}).toString();
+  document.getElementById('title').textContent='@'+peer+' seni Codex’e davet ediyor';
+  document.getElementById('notice').textContent='Codex’te aç ve hazır isteği gözden geçirip gönder. İlk kullanımda Codex kurulum izni isteyebilir.';
+  link.hidden=false;
+}
+inviteHandoff().catch(err=>{ document.getElementById('notice').textContent=err.message; });

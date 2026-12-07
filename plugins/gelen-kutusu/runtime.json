@@ -1,0 +1,33 @@
+{
+  "version": "0.4.0",
+  "assets": [
+    {
+      "platform": "darwin-arm64",
+      "name": "gelen-kutusu-darwin-arm64",
+      "sha256": "58f3b5cbdb13e86fd6e26a932426689e715a0ee79629160873ea371c342b9790",
+      "bytes": 89737986,
+      "url": "https://github.com/alperenkars/codex-gelen-kutusu/releases/download/v0.4.0/gelen-kutusu-darwin-arm64"
+    },
+    {
+      "platform": "darwin-x64",
+      "name": "gelen-kutusu-darwin-x64",
+      "sha256": "924fd2bad99759640a8025c3a856e9412c1bfb46c8a326664aba6cd59eb89e07",
+      "bytes": 98824496,
+      "url": "https://github.com/alperenkars/codex-gelen-kutusu/releases/download/v0.4.0/gelen-kutusu-darwin-x64"
+    },
+    {
+      "platform": "linux-x64",
+      "name": "gelen-kutusu-linux-x64",
+      "sha256": "0a11490e9c5c71cca0a6121877a858c34dfe554b8e7e3f48cf7ebeb398fd4317",
+      "bytes": 109783216,
+      "url": "https://github.com/alperenkars/codex-gelen-kutusu/releases/download/v0.4.0/gelen-kutusu-linux-x64"
+    },
+    {
+      "platform": "windows-x64",
+      "name": "gelen-kutusu-windows-x64.exe",
+      "sha256": "18f6ba2ec9c03b59ad5e65e280ca51ba80ba846347ccd844e15240da4de767dc",
+      "bytes": 115944960,
+      "url": "https://github.com/alperenkars/codex-gelen-kutusu/releases/download/v0.4.0/gelen-kutusu-windows-x64.exe"
+    }
+  ]
+}

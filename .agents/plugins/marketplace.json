@@ -1,0 +1,1 @@
+{"name":"gelen-kutusu-pilot","plugins":[{"name":"gelen-kutusu","source":{"source":"local","path":"./plugins/gelen-kutusu"},"policy":{"installation":"AVAILABLE","authentication":"ON_INSTALL"},"category":"Productivity"}]}
