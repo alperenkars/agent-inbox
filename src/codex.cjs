@@ -39,7 +39,7 @@ async function withServer(operation) {
   }
   const timer=setTimeout(()=>{abort(Error('Codex alındı zaman aşımı'));child.kill();},110000);
   try {
-    await call('initialize',{clientInfo:{name:'agent-inbox',version:'0.5.1'},capabilities:{experimentalApi:true}});
+    await call('initialize',{clientInfo:{name:'agent-inbox',version:'0.6.0'},capabilities:{experimentalApi:true}});
     child.stdin.write('{"method":"initialized"}\n');
     return await operation(call);
   } finally {clearTimeout(timer);lines.close();child.stdin.end();await Promise.race([closed,sleep(400)]);child.kill();await closed;}

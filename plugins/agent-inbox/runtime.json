@@ -1,33 +1,33 @@
 {
-  "version": "0.5.1",
+  "version": "0.6.0",
   "assets": [
     {
       "platform": "darwin-arm64",
       "name": "agent-inbox-darwin-arm64",
-      "sha256": "912bbb5217e3d9e3af8b23e653cacf4d06fac5166eea73fe4032069dedb7eaba",
+      "sha256": "c1960a4e2520bef0c68c4847c86dd990b3a3a25fa05037d09eb96661ed0edf76",
       "bytes": 89737986,
-      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.5.1/agent-inbox-darwin-arm64"
+      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.6.0/agent-inbox-darwin-arm64"
     },
     {
       "platform": "darwin-x64",
       "name": "agent-inbox-darwin-x64",
-      "sha256": "5ac81d38c44052a105a48d6a71605d109e3f4146379ac317785d76cce7c960d8",
+      "sha256": "ca048f1ec66e5c330ebfb5b6a7c076aa09cea6a5b0f01ad35b9ac8e1c458ee45",
       "bytes": 98824496,
-      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.5.1/agent-inbox-darwin-x64"
+      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.6.0/agent-inbox-darwin-x64"
     },
     {
       "platform": "linux-x64",
       "name": "agent-inbox-linux-x64",
-      "sha256": "6d9a9801a6130eb7a8aeb1127fffbaf3bfd11d38430357952d0d4025118d4a4f",
-      "bytes": 109783216,
-      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.5.1/agent-inbox-linux-x64"
+      "sha256": "4bab75040aa4351d458dc3c35212b1465f49169051fd6fd658390c205d70ffed",
+      "bytes": 109787312,
+      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.6.0/agent-inbox-linux-x64"
     },
     {
       "platform": "windows-x64",
       "name": "agent-inbox-windows-x64.exe",
-      "sha256": "dcdeacabe275d9f899ecae6bed49974ac3f55d99deed9975c3994acdef6a935b",
-      "bytes": 115945472,
-      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.5.1/agent-inbox-windows-x64.exe"
+      "sha256": "67077f0b1c95eac421219a2b04d865e1bf05cf1acbe3f9a0c717603e68bb03d7",
+      "bytes": 115948544,
+      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.6.0/agent-inbox-windows-x64.exe"
     }
   ]
 }

@@ -1,0 +1,16 @@
+{
+  "name": "agent-inbox",
+  "owner": {
+    "name": "alperenkars"
+  },
+  "plugins": [
+    {
+      "name": "agent-inbox",
+      "source": "./plugins/claude-inbox",
+      "description": "Codex ve Claude Code aras\u0131nda davetli arkada\u015flarla link payla\u015f\u0131m\u0131."
+    }
+  ],
+  "metadata": {
+    "description": "Send links between friends in Codex and Claude Code."
+  }
+}

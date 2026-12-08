@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const {spawn} = require('node:child_process');
+const {watchClaude} = require('./claude.cjs');
 const ROOT = process.env.AGENT_INBOX_DIR || path.join(os.homedir(), '.agent-inbox');
 const configPath = path.join(ROOT, 'pilot.json');
 const [command,...args] = process.argv.slice(2);
@@ -82,28 +82,32 @@ async function watch(db,me){
   await db.removeChannel(sub);await release();
 }
 async function main(){
-  check(['identity','setup','join','whoami','invite','invite-link','accept','send','events','watch','start','stop','status','friends','version'].includes(command),
+  check(['claude-join','claude-listen','claude-ack','identity','setup','join','whoami','invite','invite-link','accept','send','events','watch','start','stop','status','friends','version'].includes(command),
     'Commands: setup <handle> | join <invite-url> <handle> | whoami | invite-link | friends | send <handle> <url> [message-id] | events | start | stop | status | version');
   fs.mkdirSync(ROOT,{recursive:true,mode:0o700});
-  if(command==='version'){console.log('agent-inbox 0.5.1');return;}
+  if(command==='version'){console.log('agent-inbox 0.6.0');return;}
   if(command==='status'){console.log(healthy(ROOT)?'subscribed':'not subscribed');return;}
   if(command==='stop'){fs.writeFileSync(path.join(ROOT,'receiver.stop'),'stop',{mode:0o600});console.log('Stop requested.');return;}
-  const cfg=await settings(command,args,configPath,read,write);
+  const cfg=await settings(command==='claude-join'?'join':command,args,configPath,read,write);
   const db=createClient(cfg.url,cfg.key,{auth:{storage,lock:authLock,persistSession:true,
-    autoRefreshToken:command==='watch',detectSessionInUrl:false}});
+    autoRefreshToken:['watch','claude-listen'].includes(command),detectSessionInUrl:false}});
   try{
     let session=(await data(db.auth.getSession())).session;
-    if(!session && (['identity','setup','join'].includes(command)) && !cfg.id) session=(await data(db.auth.signInAnonymously())).session;
+    if(!session && (['identity','setup','join','claude-join'].includes(command)) && !cfg.id) session=(await data(db.auth.signInAnonymously())).session;
     check(session,'No saved session; run setup on this device.');
     const me=session.user.id;
     check(!cfg.id || cfg.id===me,"Local identity changed; restore the original device session.");
     if(command==='identity'){
       write(configPath,{...cfg,id:me});console.log(JSON.stringify({device:me,handle:cfg.handle}));
-    }else if(command==='join'){
+    }else if(command==='join'||command==='claude-join'){
       const token=new URL(args[0]).hash.slice(1);
       const contact=await data(db.rpc('gk_claim_invite',{p_token:token,p_handle:cfg.handle}));
       write(configPath,{...cfg,id:me});
-      console.log(JSON.stringify({accepted:true,contact,thread:await codex(ROOT,'init'),receiver:await startReceiver(ROOT)}));
+      if(command==='claude-join'){
+        write(path.join(ROOT,'claude-enrolled.json'),{id:me});
+        console.log(JSON.stringify({accepted:true,contact}));
+      }
+      else console.log(JSON.stringify({accepted:true,contact,thread:await codex(ROOT,'init'),receiver:await startReceiver(ROOT)}));
     }else if(command==='setup'){
       const owner=await data(db.from('gk_profiles').select('handle').eq('id',me).maybeSingle());
       check(owner?.handle===cfg.handle,'Proje yöneticisi önce bu cihazın başlangıç profilini tanımlamalı.');
@@ -114,7 +118,13 @@ async function main(){
       const page=new URL(invitePage);check(page.protocol==='https:' && !page.search && !page.hash && !page.username && !page.password,'Use the deployed HTTPS invitation page.');
       page.hash=await data(db.rpc('gk_make_invite'));
       console.log(page.href);
-    }else if(command==='start')console.log(await startReceiver(ROOT));
+    }else if(command==='claude-listen') await watchClaude(db,me,ROOT);
+    else if(command==='claude-ack'){
+      check(uuid.test(args[0]),'Expected a message UUID.');
+      await data(db.rpc('gk_ack',{p_id:args[0]}));
+      console.log('acknowledged',args[0]);
+    }
+    else if(command==='start')console.log(await startReceiver(ROOT));
     else if(command==='friends')console.log(JSON.stringify(await data(db.rpc('gk_friends'))));
     else if(command==='watch') await watch(db,me);
     else if(command==='events'){

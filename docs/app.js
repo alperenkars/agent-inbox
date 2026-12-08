@@ -23,7 +23,29 @@ async function inviteHandoff() {
   const link = document.getElementById('open');
   link.href='codex://new?'+new URLSearchParams({prompt}).toString();
   document.getElementById('title').textContent='@'+peer+' seni agent-inbox’a davet ediyor';
-  document.getElementById('notice').textContent='Codex’te aç ve hazır isteği gözden geçirip gönder. İlk kullanımda Codex kurulum izni isteyebilir.';
+  document.getElementById('notice').textContent='Davetini hangi uygulamada kabul edeceğini seç.';
+  const install = '/plugin install agent-inbox --marketplace '+marketplaceRepo+'#'+marketplaceCommit;
+  document.getElementById('install').textContent = install;
+  document.getElementById('claude-open').href = 'claude://code/new?q='+encodeURIComponent(install);
+  const handle = document.getElementById('handle');
+  const copy = document.getElementById('copy');
+  handle.oninput = () => {
+    copy.disabled = !/^[a-z][a-z0-9_]{1,23}$/.test(handle.value);
+    document.getElementById('manual').hidden = true;
+    document.getElementById('copy-status').textContent = '';
+  };
+  copy.onclick = async () => {
+    if (copy.disabled) return;
+    const command = '/agent-inbox:inbox '+location.href+' '+handle.value;
+    try {
+      await navigator.clipboard.writeText(command);
+      document.getElementById('copy-status').textContent = 'Kopyalandı. Code sohbetine yapıştırıp gönder.';
+    } catch {
+      const manual = document.getElementById('manual');
+      manual.value = command; manual.hidden = false; manual.select();
+    }
+  };
+  document.getElementById('claude').hidden=false;
   link.hidden=false;
 }
 inviteHandoff().catch(err=>{ document.getElementById('notice').textContent=err.message; });

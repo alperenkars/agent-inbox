@@ -1,0 +1,1 @@
+[{"name":"inbox","description":"Accepted friends’ agent-inbox messages","when":"on-skill-invoke:inbox","command":"bash \"${CLAUDE_PLUGIN_ROOT}/scripts/client.sh\" claude-listen"}]

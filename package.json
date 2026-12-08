@@ -4,7 +4,7 @@
     "@supabase/supabase-js": "2.120.0",
     "proper-lockfile": "4.1.2"
   },
-  "version": "0.5.1",
+  "version": "0.6.0",
   "private": true,
   "description": "Davet ile Codex gelen kutuları arasında bağlantı paylaşımı."
 }
