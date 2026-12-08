@@ -4,7 +4,7 @@ async function inviteHandoff() {
   if (location.search || !/^[a-f0-9]{64}$/.test(token)) throw Error('Davet bağlantısı geçersiz.');
   const res = await fetch('./config.json', {cache: 'no-store'});
   if (!res.ok) throw Error('Davet hizmeti henüz yapılandırılmadı.');
-  const {url, publishableKey, marketplaceRepo, marketplaceCommit} = await res.json();
+  const {url, publishableKey, marketplaceRepo, marketplaceCommit, claudeMarketplaceTag} = await res.json();
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(marketplaceRepo || '') ||
       !/^[a-f0-9]{40}$/.test(marketplaceCommit || '')) throw Error('Eklenti dağıtımı henüz hazır değil.');
   const preview = await fetch(new URL('/rest/v1/rpc/gk_preview_invite', url), {
@@ -24,7 +24,8 @@ async function inviteHandoff() {
   link.href='codex://new?'+new URLSearchParams({prompt}).toString();
   document.getElementById('title').textContent='@'+peer+' seni agent-inbox’a davet ediyor';
   document.getElementById('notice').textContent='Davetini hangi uygulamada kabul edeceğini seç.';
-  const install = '/plugin install agent-inbox --marketplace '+marketplaceRepo+'#'+marketplaceCommit;
+  if (!/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(claudeMarketplaceTag || '')) {link.hidden=false; return;}
+  const install = '/plugin install agent-inbox --marketplace '+marketplaceRepo+'#'+claudeMarketplaceTag;
   document.getElementById('install').textContent = install;
   document.getElementById('claude-open').href = 'claude://code/new?q='+encodeURIComponent(install);
   const handle = document.getElementById('handle');

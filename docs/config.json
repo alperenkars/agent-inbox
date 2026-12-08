@@ -2,5 +2,6 @@
   "url": "https://eyfimjvmslajnvuibyra.supabase.co",
   "publishableKey": "sb_publishable_BTKXU4cSBxMtjpGRD4kznQ_eojEA1C7",
   "marketplaceRepo": "alperenkars/agent-inbox",
-  "marketplaceCommit": "b9d5b7202d92d530208ed9c1a0fd7ef8771bb274"
+  "marketplaceCommit": "b9d5b7202d92d530208ed9c1a0fd7ef8771bb274",
+  "claudeMarketplaceTag": "v0.6.0"
 }
