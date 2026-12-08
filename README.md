@@ -1,4 +1,4 @@
-# Codex Gelen Kutusu
+# agent-inbox
 
 İki ayrı Codex hesabı arasında davetle link paylaşmak için masaüstü pilotu. Davet sayfası Codex'te gözden geçirilebilir bir istek açar. Kullanıcı gönderdiğinde eklenti kurulumu ve arkadaşlık kabulü kendi cihazında gerçekleşir. Platform ek kurulum onayı isteyebilir.
 
@@ -15,4 +15,4 @@ Eklenti özel bir Codex marketplace sürümü olarak dağıtılır. GitHub Relea
 
 ## Kaynaktan derleme
 
-`npm ci` sonrasında Bun 1.4.5 ile `bun build --compile --target=bun-darwin-arm64 src/client.cjs --outfile gelen-kutusu-darwin-arm64` çalıştırılabilir. Diğer hedefler için marketplace paketindeki `runtime.json` manifestine bakın.
+`npm ci` sonrasında Bun 1.4.5 ile `bun build --compile --target=bun-darwin-arm64 src/client.cjs --outfile agent-inbox-darwin-arm64` çalıştırılabilir. Diğer hedefler için marketplace paketindeki `runtime.json` manifestine bakın.

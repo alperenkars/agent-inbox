@@ -1,9 +1,9 @@
 ---
-name: mesaj-kutusu
-description: Kullanıcı istediğinde pilot davetini kabul et, kendi Codex gelen kutusunu hazırla, kabul edilmiş arkadaşlarına HTTP(S) linki gönder ve alındı durumunu kontrol et.
+name: agent-inbox
+description: Kullanıcı istediğinde pilot davetini kabul et, Codex içinde agent-inbox sohbetini hazırla, kabul edilmiş arkadaşlarına HTTP(S) linki gönder ve alındı durumunu kontrol et.
 ---
 
-Paketin kökündeki `runtime.json` bu sürüm için derlenmiş çalıştırılabilir dosyaları, indirme adreslerini ve SHA-256 özetlerini içerir. Kullanıcı kurulumu ve yerel alıcıyı onayladığında işletim sistemine ve işlemcisine uygun tek dosyayı seç. İlgili GitHub Release dosyasını indir, yerel SHA-256 değerini manifest ile karşılaştır, yalnızca eşleşiyorsa cihazın kullanıcıya özel veri klasörüne kur. macOS/Linux'ta çalıştırma izni ver. Windows'ta manifestteki .exe dosyasını kullan. Paket Node.js ve Python kurulumu gerektirmez. Codex CLI cihazda çalışır durumda olmalıdır. İşletim sistemi güvenlik engelini kaldırma; doğrulanamayan kurulumu bildir.
+Bu dosyaya göre iki dizin yukarıdaki eklenti kökünde bulunan `runtime.json` bu sürüm için derlenmiş çalıştırılabilir dosyaları, indirme adreslerini ve SHA-256 özetlerini içerir. Kullanıcı kurulumu ve yerel alıcıyı onayladığında işletim sistemine ve işlemcisine uygun tek dosyayı seç. İlgili GitHub Release dosyasını indir, yerel SHA-256 değerini manifest ile karşılaştır, yalnızca eşleşiyorsa kullanıcının ev dizininde `.agent-inbox/bin/` altına manifestteki dosya adıyla kur ve sonraki komutlarda bu tam yolu kullan. macOS/Linux'ta çalıştırma izni ver. Windows'ta manifestteki .exe dosyasını kullan. Paket Node.js ve Python kurulumu gerektirmez. Codex CLI cihazda çalışır durumda olmalıdır. İşletim sistemi güvenlik engelini kaldırma; doğrulanamayan kurulumu bildir.
 
 - Kullanıcı kendi davetini açıkça kabul etmek istediğinde `join <tam-davet-url> <kullanıcı-adı>` çalıştır. Gerekirse makul, küçük harflerden oluşan bir ad sor. Bu pilotun alıcısı Efe ise `efe` adını kullan. Davet belirtecini yanıtta veya paylaşılacak günlükte gösterme.
 - Başarılı `join` çıktısındaki `thread` kimliğine ait sohbeti Codex'in yerleşik sabitleme işlemiyle sabitle. `receiver: subscribed` yerel alıcının Realtime bağlantısının açıldığını gösterir.

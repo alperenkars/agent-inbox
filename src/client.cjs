@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const {spawn} = require('node:child_process');
-const ROOT = process.env.GELEN_KUTUSU_DIR || path.join(os.homedir(), '.gelen-kutusu-pilot');
+const ROOT = process.env.AGENT_INBOX_DIR || path.join(os.homedir(), '.agent-inbox');
 const configPath = path.join(ROOT, 'pilot.json');
 const [command,...args] = process.argv.slice(2);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -84,7 +84,7 @@ async function main(){
   check(['identity','setup','join','whoami','invite','invite-link','accept','send','events','watch','start','stop','status','friends','version'].includes(command),
     'Commands: setup <handle> | join <invite-url> <handle> | whoami | invite-link | friends | send <handle> <url> [message-id] | events | start | stop | status | version');
   fs.mkdirSync(ROOT,{recursive:true,mode:0o700});
-  if(command==='version'){console.log('gelen-kutusu 0.4.0');return;}
+  if(command==='version'){console.log('agent-inbox 0.5.0');return;}
   if(command==='status'){console.log(healthy(ROOT)?'subscribed':'not subscribed');return;}
   if(command==='stop'){fs.writeFileSync(path.join(ROOT,'receiver.stop'),'stop',{mode:0o600});console.log('Stop requested.');return;}
   const cfg=await settings(command,args,configPath,read,write);

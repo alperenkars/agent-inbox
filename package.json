@@ -1,10 +1,10 @@
 {
-  "name": "codex-gelen-kutusu",
+  "name": "agent-inbox",
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
     "proper-lockfile": "4.1.2"
   },
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Davet ile Codex gelen kutuları arasında bağlantı paylaşımı."
 }

@@ -1,0 +1,33 @@
+{
+  "version": "0.5.0",
+  "assets": [
+    {
+      "platform": "darwin-arm64",
+      "name": "agent-inbox-darwin-arm64",
+      "sha256": "3528e7e36d38dba4c2c57541d9bfa404a42adcc42c5d685564f9f50f715edb82",
+      "bytes": 89737986,
+      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.5.0/agent-inbox-darwin-arm64"
+    },
+    {
+      "platform": "darwin-x64",
+      "name": "agent-inbox-darwin-x64",
+      "sha256": "7887c7c1d1477adca0497bc74169d84b04311a4a97e9ab82104bb2664454caf6",
+      "bytes": 98824496,
+      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.5.0/agent-inbox-darwin-x64"
+    },
+    {
+      "platform": "linux-x64",
+      "name": "agent-inbox-linux-x64",
+      "sha256": "a73886dd3fb4782a0b6a93aa2d669a881fdc60afa2676d02a817a95fe38759a0",
+      "bytes": 109783216,
+      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.5.0/agent-inbox-linux-x64"
+    },
+    {
+      "platform": "windows-x64",
+      "name": "agent-inbox-windows-x64.exe",
+      "sha256": "0bc8545d3c9300aadeea27a7e29e502ccd8d4709b557b41f4620bb69a7c37ddf",
+      "bytes": 115945472,
+      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.5.0/agent-inbox-windows-x64.exe"
+    }
+  ]
+}

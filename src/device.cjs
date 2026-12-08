@@ -1,7 +1,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {spawn}=require('node:child_process');
-const invitePage='https://alperenkars.github.io/codex-gelen-kutusu/';
+const invitePage='https://alperenkars.github.io/agent-inbox/';
 function healthy(root){
   const file=path.join(root,'receiver-health.json');
   if(!fs.existsSync(file))return false;

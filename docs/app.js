@@ -16,13 +16,13 @@ async function inviteHandoff() {
   if (!/^[a-z][a-z0-9_]{1,23}$/.test(peer || '')) throw Error('Davet kullanılmış veya süresi dolmuş.');
   const prompt = [
     '@'+peer+' ile Codex içinde mesajlaşmak için bu daveti kabul etmek istiyorum.',
-    'Gelen Kutusu eklentisi kurulu değilse '+marketplaceRepo+' deposunun '+marketplaceCommit+' sürümünden Codex eklentisi olarak kur.',
+    'agent-inbox eklentisi için codex plugin marketplace add '+marketplaceRepo+' --ref '+marketplaceCommit+' ve codex plugin add agent-inbox@agent-inbox kullan. Eklentinin bu sürümündeki kurulum yönergelerini uygula.',
     'Kendi cihazım için gelen kutusunu hazırla, sabitle ve gelen mesajları alabilmem için yerel alıcıyı başlat.',
     'Davet bağlantım: '+location.href
   ].join('\n');
   const link = document.getElementById('open');
   link.href='codex://new?'+new URLSearchParams({prompt}).toString();
-  document.getElementById('title').textContent='@'+peer+' seni Codex’e davet ediyor';
+  document.getElementById('title').textContent='@'+peer+' seni agent-inbox’a davet ediyor';
   document.getElementById('notice').textContent='Codex’te aç ve hazır isteği gözden geçirip gönder. İlk kullanımda Codex kurulum izni isteyebilir.';
   link.hidden=false;
 }
