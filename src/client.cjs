@@ -36,7 +36,8 @@ async function data(op) {
 const {codex}=require('./codex.cjs');
 const {invitePage,healthy,startReceiver,settings}=require('./device.cjs');
 async function watch(db,me){
-  const release=await lockfile.lock(configPath,{lockfilePath:path.join(ROOT,'receiver.lock'),stale:20000});
+  // proper-lockfile tracks held locks by target, independently of lockfilePath.
+  const release=await lockfile.lock(ROOT,{lockfilePath:path.join(ROOT,'receiver.lock'),stale:20000});
   let closing=false,running=null,again=false,connection='CONNECTING';
   let stop;
   const stopped=new Promise(resolve=>{stop=resolve;});
@@ -84,7 +85,7 @@ async function main(){
   check(['identity','setup','join','whoami','invite','invite-link','accept','send','events','watch','start','stop','status','friends','version'].includes(command),
     'Commands: setup <handle> | join <invite-url> <handle> | whoami | invite-link | friends | send <handle> <url> [message-id] | events | start | stop | status | version');
   fs.mkdirSync(ROOT,{recursive:true,mode:0o700});
-  if(command==='version'){console.log('agent-inbox 0.5.0');return;}
+  if(command==='version'){console.log('agent-inbox 0.5.1');return;}
   if(command==='status'){console.log(healthy(ROOT)?'subscribed':'not subscribed');return;}
   if(command==='stop'){fs.writeFileSync(path.join(ROOT,'receiver.stop'),'stop',{mode:0o600});console.log('Stop requested.');return;}
   const cfg=await settings(command,args,configPath,read,write);

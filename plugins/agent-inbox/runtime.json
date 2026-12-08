@@ -1,33 +1,33 @@
 {
-  "version": "0.5.0",
+  "version": "0.5.1",
   "assets": [
     {
       "platform": "darwin-arm64",
       "name": "agent-inbox-darwin-arm64",
-      "sha256": "3528e7e36d38dba4c2c57541d9bfa404a42adcc42c5d685564f9f50f715edb82",
+      "sha256": "912bbb5217e3d9e3af8b23e653cacf4d06fac5166eea73fe4032069dedb7eaba",
       "bytes": 89737986,
-      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.5.0/agent-inbox-darwin-arm64"
+      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.5.1/agent-inbox-darwin-arm64"
     },
     {
       "platform": "darwin-x64",
       "name": "agent-inbox-darwin-x64",
-      "sha256": "7887c7c1d1477adca0497bc74169d84b04311a4a97e9ab82104bb2664454caf6",
+      "sha256": "5ac81d38c44052a105a48d6a71605d109e3f4146379ac317785d76cce7c960d8",
       "bytes": 98824496,
-      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.5.0/agent-inbox-darwin-x64"
+      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.5.1/agent-inbox-darwin-x64"
     },
     {
       "platform": "linux-x64",
       "name": "agent-inbox-linux-x64",
-      "sha256": "a73886dd3fb4782a0b6a93aa2d669a881fdc60afa2676d02a817a95fe38759a0",
+      "sha256": "6d9a9801a6130eb7a8aeb1127fffbaf3bfd11d38430357952d0d4025118d4a4f",
       "bytes": 109783216,
-      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.5.0/agent-inbox-linux-x64"
+      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.5.1/agent-inbox-linux-x64"
     },
     {
       "platform": "windows-x64",
       "name": "agent-inbox-windows-x64.exe",
-      "sha256": "0bc8545d3c9300aadeea27a7e29e502ccd8d4709b557b41f4620bb69a7c37ddf",
+      "sha256": "dcdeacabe275d9f899ecae6bed49974ac3f55d99deed9975c3994acdef6a935b",
       "bytes": 115945472,
-      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.5.0/agent-inbox-windows-x64.exe"
+      "url": "https://github.com/alperenkars/agent-inbox/releases/download/v0.5.1/agent-inbox-windows-x64.exe"
     }
   ]
 }
