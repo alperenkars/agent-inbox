@@ -1,60 +1,153 @@
-// Only deployment-owned config may name an installation source.
+const byId = id => document.getElementById(id);
+const validHandle = value => typeof value === 'string' && /^[a-z][a-z0-9_]{1,23}$/.test(value);
+
+function chooseClient(next) {
+  for (const name of ['claude','codex']) {
+    const selected = name === next;
+    const tab = byId('tab-' + name);
+    tab.ariaSelected = String(selected);
+    tab.tabIndex = selected ? 0 : -1;
+    byId(name).hidden = !selected;
+  }
+}
+
+function enableTabs() {
+  const names = ['claude','codex'];
+  for (const name of names) {
+    const tab = byId('tab-' + name);
+    tab.onclick = () => chooseClient(name);
+    tab.onkeydown = event => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      let next = name === 'claude' ? 'codex' : 'claude';
+      if (event.key === 'Home') next = 'claude';
+      if (event.key === 'End') next = 'codex';
+      chooseClient(next);
+      byId('tab-' + next).focus();
+    };
+  }
+  chooseClient('claude');
+  byId('tabs').hidden = false;
+}
+
+function setupClaude(source) {
+  byId('claude-open').href = 'claude://code/new';
+  byId('install').textContent = source;
+  byId('source-copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(source);
+      byId('source-caption').textContent = 'Kopyalandı';
+      byId('source-status').textContent = 'Kaynağı Claude’daki URL alanına yapıştır.';
+    } catch {
+      byId('source-status').textContent = 'Kaynak adresini seçip elle kopyala.';
+    }
+  };
+  function step(setup) {
+    byId('setup').hidden = !setup;
+    byId('join').hidden = setup;
+    byId(setup ? 'setup-title' : 'handle').focus();
+  }
+  byId('next').onclick = () => step(false);
+  byId('back').onclick = () => step(true);
+}
+
+function joinClaude(inviteUrl) {
+  const handle = byId('handle');
+  const copy = byId('copy');
+  const copyArgs = byId('copy-args');
+  const join = byId('claude-join');
+  const manual = byId('manual');
+  const commandFor = value => '/agent-inbox:inbox ' + inviteUrl + ' ' + value;
+
+  handle.oninput = () => {
+    const ok = validHandle(handle.value);
+    handle.ariaInvalid = String(Boolean(handle.value) && !ok);
+    byId('hint').className = handle.value && !ok ? 'hint invalid' : 'hint';
+    copy.disabled = !ok;
+    copyArgs.disabled = !ok;
+    join.hidden = !ok;
+    if (!ok) join.removeAttribute('href');
+    else join.href = 'claude://code/new?q=' + encodeURIComponent(commandFor(handle.value));
+    manual.hidden = true;
+    manual.value = '';
+    byId('copy-status').textContent = '';
+  };
+  handle.onkeydown = event => {
+    if (event.key === 'Enter' && !event.isComposing && !join.hidden && validHandle(handle.value)) {
+      event.preventDefault();
+      copyArgs.click();
+    }
+  };
+  async function copyInvitation(argsOnly) {
+    if (copy.disabled || !validHandle(handle.value)) return;
+    const name = handle.value;
+    const command = argsOnly ? inviteUrl + ' ' + name : commandFor(name);
+    try {
+      await navigator.clipboard.writeText(command);
+      if (handle.value !== name) return;
+      manual.value = '';
+      manual.hidden = true;
+      byId('copy-status').textContent = argsOnly
+        ? 'Kopyalandı. Seçtiğin komutun yanına yapıştırıp gönder.'
+        : 'Kopyalandı. Yerel Code sohbetine yapıştırıp gönder.';
+    } catch {
+      if (handle.value !== name) return;
+      byId('copy-status').textContent = 'Aşağıdaki metni kopyalayıp Code sohbetine yapıştır.';
+      manual.value = command;
+      manual.hidden = false;
+      manual.select();
+    }
+  }
+  copy.onclick = () => copyInvitation(false);
+  copyArgs.onclick = () => copyInvitation(true);
+}
+
+// Only the deployment controls the installation source. The invite is sent
+// to the preview RPC in a POST body. Only an explicit handoff can accept it.
 async function inviteHandoff() {
   const inviteUrl = location.href;
   const token = location.hash.slice(1);
-  if (location.search || !/^[a-f0-9]{64}$/.test(token)) throw Error('Davet bağlantısı geçersiz.');
-  const res = await fetch('./config.json', {cache: 'no-store', redirect: 'error'});
-  if (!res.ok) throw Error('Davet hizmeti henüz yapılandırılmadı.');
+  if (location.search || !/^[a-f0-9]{64}$/.test(token)) {
+    throw Error('Davet bağlantısı eksik veya geçersiz. Arkadaşından gelen bağlantının tamamını aç.');
+  }
+  const res = await fetch('./config.json', {cache:'no-store', redirect:'error'});
+  if (!res.ok) throw Error('Davet hizmetine ulaşılamadı. Biraz sonra tekrar dene.');
   const {url, publishableKey, marketplaceRepo, marketplaceCommit, claudeMarketplaceTag} = await res.json();
   if (typeof url !== 'string' || !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) ||
       typeof publishableKey !== 'string' || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(publishableKey) ||
-      !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(marketplaceRepo || '') ||
-      !/^[a-f0-9]{40}$/.test(marketplaceCommit || '')) throw Error('Eklenti dağıtımı henüz hazır değil.');
+      typeof marketplaceRepo !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_.-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(marketplaceRepo) ||
+      typeof marketplaceCommit !== 'string' || !/^[a-f0-9]{40}$/.test(marketplaceCommit)) {
+    throw Error('Eklenti kaynağı doğrulanamadı. Daha sonra tekrar dene.');
+  }
   const preview = await fetch(new URL('/rest/v1/rpc/gk_preview_invite', url), {
     method:'POST', redirect:'error', headers:{apikey:publishableKey,'Content-Type':'application/json'},
     body:JSON.stringify({p_token:token})
   });
-  if (!preview.ok) throw Error('Davet şu anda kontrol edilemiyor.');
+  if (!preview.ok) throw Error('Davet şu anda kontrol edilemiyor. Biraz sonra tekrar dene.');
   const peer = await preview.json();
-  if (!/^[a-z][a-z0-9_]{1,23}$/.test(peer || '')) throw Error('Davet kullanılmış veya süresi dolmuş.');
+  if (!validHandle(peer)) throw Error('Davet kullanılmış veya süresi dolmuş. Arkadaşından yeni bir davet iste.');
+
   const prompt = [
     '@'+peer+' ile Codex içinde mesajlaşmak için bu daveti kabul etmek istiyorum.',
     'agent-inbox eklentisi için codex plugin marketplace add '+marketplaceRepo+' --ref '+marketplaceCommit+' ve codex plugin add agent-inbox@agent-inbox kullan. Eklentinin bu sürümündeki kurulum yönergelerini uygula.',
     'Kendi cihazım için gelen kutusunu hazırla, sabitle ve gelen mesajları alabilmem için yerel alıcıyı başlat.',
     'Davet bağlantım: '+inviteUrl
   ].join('\n');
-  const link = document.getElementById('open');
-  link.href='codex://new?'+new URLSearchParams({prompt}).toString();
-  document.getElementById('title').textContent='@'+peer+' seni agent-inbox’a davet ediyor';
-  document.getElementById('notice').textContent='Davetini hangi uygulamada kabul edeceğini seç.';
-  if (!/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(claudeMarketplaceTag || '')) {link.hidden=false; return;}
-  const install = '/plugin install agent-inbox --marketplace '+marketplaceRepo+'#'+claudeMarketplaceTag;
-  document.getElementById('install').textContent = install;
-  document.getElementById('claude-open').href = 'claude://code/new?q='+encodeURIComponent(install);
-  const handle = document.getElementById('handle');
-  const copy = document.getElementById('copy');
-  const join = document.getElementById('claude-join');
-  const commandFor = value => '/agent-inbox:inbox '+inviteUrl+' '+value;
-  handle.oninput = () => {
-    copy.disabled = !/^[a-z][a-z0-9_]{1,23}$/.test(handle.value);
-    join.hidden = copy.disabled;
-    if (join.hidden) join.removeAttribute('href');
-    else join.href = 'claude://code/new?q='+encodeURIComponent(commandFor(handle.value));
-    document.getElementById('manual').hidden = true;
-    document.getElementById('copy-status').textContent = '';
-  };
-  copy.onclick = async () => {
-    if (copy.disabled || !/^[a-z][a-z0-9_]{1,23}$/.test(handle.value)) return;
-    const command = commandFor(handle.value);
-    try {
-      await navigator.clipboard.writeText(command);
-      document.getElementById('copy-status').textContent = 'Kopyalandı. Code sohbetine yapıştırıp gönder.';
-    } catch {
-      const manual = document.getElementById('manual');
-      manual.value = command; manual.hidden = false; manual.select();
-    }
-  };
-  document.getElementById('claude').hidden=false;
-  link.hidden=false;
+  const link = byId('open');
+  link.href = 'codex://new?' + new URLSearchParams({prompt}).toString();
+  byId('title').textContent = '@' + peer + ' seni davet ediyor';
+  link.hidden = false;
+  if (typeof claudeMarketplaceTag !== 'string' || !/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(claudeMarketplaceTag)) {
+    byId('notice').textContent = 'Bu daveti Codex uygulamasında kabul edebilirsin.';
+    byId('codex').hidden = false;
+    return;
+  }
+  byId('notice').textContent = 'Mesajlarını hangi uygulamada almak istersin?';
+  setupClaude(marketplaceRepo + '#' + claudeMarketplaceTag);
+  joinClaude(inviteUrl);
+  enableTabs();
 }
-inviteHandoff().catch(err=>{ document.getElementById('notice').textContent=err.message; });
+
+inviteHandoff().catch(error => {
+  byId('notice').textContent = error.name === 'Error' ? error.message : 'Davet doğrulanamadı. İnternet bağlantını kontrol edip tekrar dene.';
+});

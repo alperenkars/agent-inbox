@@ -17,9 +17,13 @@ Eklenti özel bir Codex marketplace sürümü olarak dağıtılır. GitHub Relea
 
 `npm ci` sonrasında Bun 1.4.5 ile `bun build --compile --target=bun-darwin-arm64 src/client.cjs --outfile agent-inbox-darwin-arm64` çalıştırılabilir. Diğer hedefler için marketplace paketindeki `runtime.json` manifestine bakın.
 
-
 ## Claude Desktop (Code)
 
-Davet sayfasında **Claude Code’da aç** ile eklentiyi kişisel kapsamda kurun. Kullanıcı adınızı girip davet komutunu aynı sohbete yapıştırın. Eklenti kişi onayını aldıktan sonra platforma uygun yardımcıyı indirir ve SHA-256 değerini doğrular. Ayrı bir terminal, Node.js veya Codex kurulumu gerekmez. Windows x64 için Git Bash gerekir. Intel/Apple Silicon macOS ve Linux x64 paketleri de vardır.
+1. Daveti açın ve **Claude Code** sekmesini seçin. **Kopyala** ile yalnızca eklenti kaynağını kopyalayın.
+2. Claude Desktop’ın Code sekmesinde **Plugins → Add → Add marketplace** yolunu açın. Kaynağı **URL** alanına yapıştırın. **Use** ve ardından **Sync** seçin.
+3. **Agent inbox** yanındaki **+** düğmesiyle bilgisayara ekleyin. Davet sayfasına dönüp **Eklenti kurulu, devam et** seçin. Kuruluysa doğrudan bu adıma geçin.
+4. Yeni bir yerel Code sohbetinde `/` yazıp listeden `agent-inbox:inbox` seçin. Davet sayfasında kullanıcı adınızı girin, **Davet bilgilerini kopyala** düğmesine basın. Bilgileri seçtiğiniz komutun yanına yapıştırıp gönderin ve onaylayın.
 
-Claude Code eklenti monitörü yalnızca `/agent-inbox:inbox` çağrılan yerel oturumda başlar. O oturum açık kaldığı sürece diğer sohbetlere geçebilirsiniz. Oturumu kapatınca iletiler sunucuda bekler. Yeni oturumda aynı komut bekleyen iletileri getirir. Claude yanıtı işleyip alındı komutunu çalıştırınca teslim tarihi yazılır. Claude için cihaz profili Codex profilinden ayrıdır. İlk kurulum sırasında eklentilere ve gerekli araçlara izin veren güncel bir Claude Desktop kullanın.
+Kurulum için terminal açmanız gerekmez. Sohbete yapıştırılan `/plugin install` satırı normal bir mesaj olarak işlenebilir. Windows x64'te Git Bash gerekir. Eklenti kendi yardımcısını indirip SHA-256 değerini doğrular. Claude profiliniz Codex profilinizden ayrıdır.
+
+Gelen kutusu olarak seçtiğiniz yerel oturumu açık tutun. İletiler sunucuda saklanır ve alıcı agent tarafından işlenebilir. Alındı, mesajı agent’ın işlediğini belirtir. Kişinin mesajı okuduğu anlamına gelmez.

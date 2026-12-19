@@ -1,51 +1,225 @@
 <!doctype html>
 <html lang="tr">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self' https://eyfimjvmslajnvuibyra.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#f6f6ef">
 <title>agent-inbox · Arkadaşlık daveti</title>
 <style>
+:root{
+  --paper:#fffefa;--ink:#143d30;--muted:#50665b;--line:#dbe1d8;--pale:#eff3ec;
+  --accent:#14583f;--orange:#c6522f;
+  font:16px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  background:#f6f6ef;color:var(--ink);font-synthesis:none
+}
 *{box-sizing:border-box}
-body{margin:0;background:#f5f6f0;color:#18372b;font:16px/1.5 system-ui,sans-serif}
-main{max-width:555px;margin:clamp(0px,5vh,56px) auto;padding:26px}
-header{font-weight:700;display:flex;align-items:center;gap:9px}
-h1{font-size:clamp(27px,6vw,36px);line-height:1.15;letter-spacing:-.035em;margin:28px 0 12px;overflow-wrap:anywhere}
-h2{font-size:22px;margin:0 0 8px}
-p{margin:8px 0 14px;color:#40574c}
-section{margin:20px 0;padding:20px 0 6px;border-top:1px solid #bdcfc3;border-bottom:1px solid #bdcfc3}
-label{display:block;font-weight:600;margin:18px 0 6px}
-input,button,textarea,.action{display:block;width:100%;font:inherit;padding:11px 15px;border-radius:10px;border:1px solid #809987}
-button,summary,.action{cursor:pointer}
-.action{background:#1d4c37;color:white;font-weight:600;text-decoration:none;text-align:center;border:none}
-.action:hover,.action:focus-visible{background:#296348}
-#open,button{background:#e2ebdf;color:#18372b;border:none}
-button:disabled{opacity:.6;cursor:default}
-details,small,.hint{font-size:14px;color:#40574c}
-details{margin:12px 0}
-code{overflow-wrap:anywhere}
-textarea{font-size:14px;min-height:114px}
 [hidden]{display:none!important}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;align-items:center;
+  background:radial-gradient(ellipse at top,#edf2e6,transparent 65%)}
+main{width:min(100% - 32px,540px);min-width:0;margin:auto;padding:clamp(18px,4vh,54px) 0}
+header,.brand,.privacy,.row,.step,.source,.tabs,.button,.secondary,.mini,.tab{display:flex;align-items:center}
+header,.row{justify-content:space-between;gap:12px}
+header{margin:0 5px 18px}
+.brand{font-size:18px;letter-spacing:-.6px;gap:8px;font-weight:700}
+.privacy{color:var(--muted);font-size:13px;gap:6px}
+svg{display:block;flex-shrink:0}
+.sheet{border-radius:26px;background:var(--paper);border:1px solid var(--line);
+  box-shadow:0 2px 3px #16331f05,0 14px 48px #16331f0b;padding:24px 32px 28px}
+.hero{text-align:center}
+.letter{margin:0 auto 12px;width:164px;height:auto}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,4vw,29px);letter-spacing:-.045em;line-height:1.15;text-wrap:balance;overflow-wrap:anywhere}
+#notice{margin:8px 0 0;color:var(--muted);font-size:15px;text-wrap:balance}
+.tabs{background:var(--pale);border-radius:14px;gap:4px;padding:4px;margin:23px 0}
+button,input,textarea{font:inherit;color:inherit}
+button,a{cursor:pointer;touch-action:manipulation}
+button{padding:0;border:0;background:none}
+a{color:var(--accent);text-underline-offset:3px}
+:focus-visible{outline:3px solid #36805d;outline-offset:3px}
+.tab,.button,.secondary,.mini{justify-content:center;font-weight:600;gap:8px}
+.tab{width:50%;min-height:42px;font-size:15px;color:#546458;border:1px solid transparent;border-radius:10px}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected=true]{background:white;color:var(--ink);border-color:#dce1d8;box-shadow:0 1px 3px #1e312615}
+h2{font-size:18px;letter-spacing:-.02em;line-height:1.35}
+h2:focus{outline:none}
+.mini{font-size:13px;color:var(--accent);gap:4px;text-decoration:none;white-space:nowrap;min-height:30px}
+.mini:hover,.secondary:hover{text-decoration:underline;text-underline-offset:4px}
+ol{padding:0;margin:14px 0 20px;list-style:none}
+.step{gap:12px;align-items:flex-start;position:relative}
+.step+.step{margin-top:15px}
+.number{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#e4f1e4;color:#23563f;font-size:13px;font-weight:700;flex-shrink:0}
+.step>div{min-width:0;flex:1}
+.step p,.intro,.info{font-size:15px;line-height:1.55;color:var(--muted)}
+strong{font-weight:600;color:var(--ink)}
+.intro{margin:8px 0 18px}
+.source{gap:6px;justify-content:space-between;border-radius:10px;border:1px solid var(--line);background:#f8f9f5;
+  padding:4px 5px 4px 12px;margin-top:9px}
+code{font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere;user-select:all}
+.source .mini{background:#e5eee2;min-height:34px;border-radius:7px;padding:0 10px}
+.button{min-height:48px;background:var(--accent);color:#fff;border-radius:12px;padding:12px 18px;width:100%;
+  text-align:center;font-size:16px;text-decoration:none}
+.button:hover{background:#0e452f}
+.secondary{min-height:39px;font-size:14px;color:var(--accent);width:100%;margin-top:6px}
+.secondary:disabled,.button:disabled{cursor:default;pointer-events:none}
+.button:disabled{background:#e6ebe3;color:#58675a}
+.secondary:disabled{color:#65736a}
+label{font-size:14px;font-weight:600}
+.field{margin:6px 0;border:1px solid #b7c6bc;border-radius:11px;background:white;display:flex;align-items:center;padding:0 14px;color:#587366}
+.field:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.field:has([aria-invalid=true]){border-color:#a64127}
+input{border:0;outline:none!important;color:var(--ink);padding:11px 3px;min-width:0;flex:1;background:transparent}
+textarea{resize:vertical;width:100%;font-size:14px;min-height:104px;padding:10px;border:1px solid var(--line);border-radius:8px}
+.hint,.status,footer{font-size:13px;line-height:1.5;color:var(--muted)}
+#hint{margin-bottom:18px}
+.invalid{color:#9f361b}
+.status:not(:empty){display:block;margin-top:7px}
+#copy-status{text-align:center}
+details{font-size:14px;color:var(--muted);margin:10px 0}
+summary{cursor:pointer;color:var(--accent);text-align:center}
+details p{margin-top:8px}
+.info{padding-top:15px;margin-top:14px;border-top:1px solid var(--line);font-size:14px}
+footer{text-align:center;margin:18px auto 0;max-width:464px;text-wrap:balance}
+@media(max-width:530px){
+  main{width:calc(100% - 24px)}
+  header{margin-bottom:14px}
+  .sheet{border-radius:21px;padding:18px 19px 21px}
+  .letter{width:135px}
+  .tabs{margin:18px 0}
+  .tab{font-size:14px;gap:6px}
+  .number{width:22px;height:22px}
+  .step{gap:9px}
+  h2{font-size:17px}
+  .privacy{font-size:12px}
+  .source{padding-left:9px}
+  .source .mini{padding:0 8px}
+  .source code{font-size:12px}
+  .row{gap:6px;flex-wrap:wrap}
+  footer{padding:0 4px}
+}
+@media(max-height:780px){
+  main{padding:15px 0}
+  .letter{width:115px;margin-bottom:8px}
+  header{margin-bottom:12px}
+  .tabs{margin:16px 0}
+  footer{margin-top:14px}
+}
 </style>
+</head>
+<body>
 <main>
-<header><svg width="27" height="27" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="2" width="22" height="22" rx="6"/><path d="M3 14h6a4 4 0 0 0 8 0h6M13 6v5m-3-3 3 3 3-3"/></svg>agent-inbox</header>
-<h1 id="title">Arkadaşlık daveti</h1>
-<p id="notice" role="status" aria-live="polite">Davet kontrol ediliyor…</p>
-<section id="claude" hidden>
-<h2>Claude Desktop · Code</h2>
-<p>İlk kurulumda yerel bir Code oturumu seçip eklentiyi onayla. Sonra bu sayfaya dön. Eklenti kuruluysa kullanıcı adını yaz.</p>
-<a class="action" id="claude-open">Claude Code’da eklentiyi kur</a>
-<details><summary>Düğme açılmadı mı?</summary><p>Şu komutu Claude’un Code sohbetine yapıştırıp gönder.</p><code id="install"></code></details>
-<label for="handle">Kullanıcı adın</label><input id="handle" placeholder="ör. deniz" autocomplete="off" autocapitalize="none" maxlength="24" spellcheck="false" aria-describedby="hint">
-<p id="hint" class="hint">Küçük İngilizce harfle başla. 2–24 karakter, rakam ve alt çizgi de kullanabilirsin.</p>
-<a class="action" id="claude-join" hidden>Daveti Claude Code’da aç</a>
-<p>Hazır daveti Claude’da gönderip onayla. Bu oturumu açık bırakırsan diğer sohbetlerde çalışırken de mesaj alırsın.</p>
-<details><summary>Aynı sohbette devam etmek istiyorum</summary>
-<p>Daveti kopyalayıp eklentiyi kurduğun Code sohbetine yapıştır. Gerekirse önce <code>/reload-plugins</code> kullan.</p>
-<button id="copy" type="button" disabled>Davet komutunu kopyala</button>
-<p id="copy-status" role="status"></p><textarea id="manual" aria-label="Kopyalanacak davet komutu" readonly hidden></textarea></details>
-<p class="hint">Tekrar açarken <code>/agent-inbox:inbox</code> ile dinlemeyi başlat.</p>
-</section>
-<a class="action" id="open" hidden>Codex’te aç</a>
-<p class="hint">Davet tek kullanımlıktır. Mesajlar sunucuda saklanır ve alıcı agent tarafından işlenebilir. Gizli bilgi paylaşma.</p>
-</main><script src="./app.js?v=070" defer></script></html>
+  <header>
+    <span class="brand"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true">
+      <rect width="30" height="30" rx="9" fill="#19533d"/>
+      <path d="m5 17 3-8h14l3 8v4q0 2-2 2H7q-2 0-2-2z" stroke="#f8fbf0" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M5 17h6q1 3 4 3t4-3h6" stroke="#f8fbf0" stroke-width="1.6"/>
+      <path d="M11 13h8" stroke="#e9bc73" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>agent-inbox</span>
+    <span class="privacy"><svg width="15" height="16" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <rect x="2" y="8" width="12" height="9" rx="2"/><path d="M4 8V5a4 4 0 1 1 8 0v3m-4 3v3"/>
+    </svg>Tek kullanımlık davet</span>
+  </header>
+  <div class="sheet">
+    <div class="hero">
+      <svg class="letter" viewBox="0 0 180 95" aria-hidden="true">
+        <ellipse cx="91" cy="88" rx="51" ry="4" fill="#e6ece2"/>
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 53c29 13 35-18 17-14-12 3 0 36 41 16M121 48c17 0 21-6 29-21" stroke="#8cab91" stroke-width="1.7" stroke-dasharray="3 5"/>
+          <g stroke="#1e503c" stroke-width="1.7" transform="rotate(-5 90 50)">
+            <path d="M50 39 85 14q6-4 12 0l35 25v38q0 7-7 7H57q-7 0-7-7Z" fill="#8eb89a"/>
+            <rect x="62" y="18" width="59" height="52" rx="5" fill="#fffdf5"/>
+            <path d="M71 30h15m-15 8h28m-28 8h23" stroke="#75a188" stroke-width="2.3"/>
+            <circle cx="110" cy="30" r="6.5" fill="#f6c270"/>
+            <path d="M50 39 91 65l41-26v38q0 7-7 7H57q-7 0-7-7Z" fill="#d6e7ce"/>
+            <path d="m52 82 33-23q6-4 12 0l33 23" fill="#e2efda"/>
+          </g>
+          <path d="m136 16 32-10-14 27-5-12z" fill="#f9cc83" stroke="#835328" stroke-width="1.5"/>
+          <path d="m149 21 19-15" stroke="#835328" stroke-width="1.5"/>
+          <path d="M42 11v10m-5-5h10m104 42v7m-4-3h8" stroke="#cd8c3d" stroke-width="2"/>
+        </g>
+      </svg>
+      <h1 id="title">Arkadaşlık daveti</h1>
+      <p id="notice" role="status" aria-live="polite">Davet kontrol ediliyor…</p>
+      <noscript>Daveti doğrulamak için JavaScript’i etkinleştir.</noscript>
+    </div>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Uygulama seç" hidden>
+      <button class="tab" id="tab-claude" role="tab" aria-selected="true" aria-controls="claude">
+        <svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true" stroke="#cb653f" stroke-width="2.2" stroke-linecap="round">
+          <path d="M10 2v16M2 10h16M6 3l8 14M3 6l14 8M14 3 6 17m11-11L3 14"/>
+        </svg>Claude Code
+      </button>
+      <button class="tab" id="tab-codex" role="tab" aria-selected="false" aria-controls="codex" tabindex="-1">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M5 16a4 4 0 0 1-1-7.9A6 6 0 0 1 15.8 7 4.6 4.6 0 0 1 15 16zM6 8l2.5 2.5L6 13m4.5 0H14"/>
+        </svg>Codex
+      </button>
+    </div>
+
+    <section id="claude" role="tabpanel" aria-labelledby="tab-claude" hidden>
+      <div id="setup">
+        <div class="row">
+          <h2 id="setup-title" tabindex="-1">Claude Desktop’a ekle</h2>
+          <a class="mini" id="claude-open">Claude’u aç
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+          </a>
+        </div>
+        <ol>
+          <li class="step"><span class="number" aria-hidden="true">1</span><div>
+            <p><strong>Code</strong> sekmesinde sol menüden <strong>Plugins → Add → Add marketplace</strong> yolunu izle.</p>
+          </div></li>
+          <li class="step"><span class="number" aria-hidden="true">2</span><div>
+            <p>Bu kaynağı <strong>URL</strong> alanına yapıştır. Açılan <strong>Use</strong> seçeneğini, sonra <strong>Sync</strong> düğmesini seç.</p>
+            <div class="source">
+              <code id="install"></code>
+              <button class="mini" id="source-copy" aria-label="Eklenti kaynağını kopyala">
+                <svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="6" y="6" width="10" height="10" rx="2"/><path d="M3 12q-1 0-1-2V4q0-2 2-2h6q2 0 2 1"/></svg>
+                <span id="source-caption">Kopyala</span>
+              </button>
+            </div>
+            <span class="status" id="source-status" role="status"></span>
+          </div></li>
+          <li class="step"><span class="number" aria-hidden="true">3</span><div>
+            <p><strong>Agent inbox</strong> satırındaki <strong>+</strong> düğmesine bas <span lang="en">(Add to this computer)</span>. Sonra bu sayfaya dön.</p>
+          </div></li>
+        </ol>
+        <button class="button" id="next">Eklenti kurulu, devam et
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9h13m-5-5 5 5-5 5"/></svg>
+        </button>
+      </div>
+
+      <div id="join" hidden>
+        <div class="row"><h2 id="join-title" tabindex="-1">Daveti kabul et</h2><button id="back" class="mini">Kuruluma dön</button></div>
+        <p class="intro">Yeni bir yerel Code sohbeti aç. <strong>/</strong> yazıp listeden <strong>agent-inbox:inbox</strong> komutunu seç.</p>
+        <label for="handle">Kullanıcı adın</label>
+        <div class="field"><span aria-hidden="true">@</span><input id="handle" placeholder="ör. deniz" autocomplete="off" autocapitalize="none" maxlength="24" spellcheck="false" aria-describedby="hint"></div>
+        <p id="hint" class="hint">2–24 karakter kullan. Küçük İngilizce harfle başla. Rakam ve alt çizgi ekleyebilirsin.</p>
+        <button class="button" id="copy-args" disabled>
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="6" y="6" width="10" height="10" rx="2"/><path d="M3 12q-1 0-1-2V4q0-2 2-2h6q2 0 2 1"/></svg>
+          Davet bilgilerini kopyala
+        </button>
+        <p class="status" id="copy-status" role="status" aria-live="polite"></p>
+        <textarea id="manual" aria-label="Kopyalanacak davet bilgileri" readonly hidden></textarea>
+        <p class="intro">Kopyaladığın bilgileri Claude’da seçtiğin komutun yanına yapıştır, gönder ve daveti onayla.</p>
+        <details>
+          <summary>Komutu listede bulamadın mı?</summary>
+          <p>Eklentinin kurulu olduğundan emin ol. Code’da yeni bir sohbet açıp tekrar dene. Kullanıcı adını yazdıktan sonra hazır komutu da deneyebilirsin.</p>
+          <a class="secondary" id="claude-join" hidden>Hazır daveti Claude Code’da aç</a>
+          <button class="secondary" id="copy" disabled>Komutun tamamını kopyala</button>
+        </details>
+        <p class="info">Mesaj alabilmek için bu Code sohbetini açık bırak. Diğer sohbetlerde çalışabilirsin.</p>
+      </div>
+    </section>
+
+    <section id="codex" role="tabpanel" aria-labelledby="tab-codex" hidden>
+      <h2>Codex’te gelen kutunu oluştur</h2>
+      <p class="intro">Hazır isteği Codex masaüstü uygulamasında kontrol edip gönder. Eklenti kurulumu için izin istenirse onayla.</p>
+      <a class="button" id="open" hidden>Codex’te aç</a>
+      <p class="info">Davet kabul edildiğinde mesajların sabitlenmiş <strong>agent-inbox</strong> sohbetine gelir.</p>
+    </section>
+  </div>
+  <footer>Mesajlar sunucuda saklanır ve alıcı agent tarafından işlenebilir. Gizli bilgi paylaşma.</footer>
+</main>
+<script src="./app.js?v=071" defer></script>
+</body>
+</html>
