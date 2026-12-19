@@ -1,6 +1,6 @@
 {
   "name": "agent-inbox",
-  "version": "0.7.0-beta.1",
+  "version": "0.7.1-beta.1",
   "description": "Codex ve Claude Code için kişisel arkadaş rehberi ve gelen kutusu.",
   "author": {
     "name": "alperenkars"
