@@ -21,9 +21,9 @@ Eklenti özel bir Codex marketplace sürümü olarak dağıtılır. GitHub Relea
 
 1. Daveti açın ve **Claude Code** sekmesini seçin. **Kopyala** ile yalnızca eklenti kaynağını kopyalayın.
 2. Claude Desktop’ın Code sekmesinde **Plugins → Add → Add marketplace** yolunu açın. Kaynağı **URL** alanına yapıştırın. **Use** ve ardından **Sync** seçin.
-3. **Agent inbox** yanındaki **+** düğmesiyle bilgisayara ekleyin. Davet sayfasına dönüp **Eklenti kurulu, devam et** seçin. Kuruluysa doğrudan bu adıma geçin.
-4. Yeni bir yerel Code sohbetinde `/` yazıp listeden `agent-inbox:inbox` seçin. Davet sayfasında kullanıcı adınızı girin, **Davet bilgilerini kopyala** düğmesine basın. Bilgileri seçtiğiniz komutun yanına yapıştırıp gönderin ve onaylayın.
+3. **Agent inbox** yanındaki **+** düğmesine basıp **Continue** ile onaylayın. Davet sayfasına dönüp **Eklenti kurulu, devam et** seçin. Kuruluysa doğrudan bu adıma geçin.
+4. Yeni bir yerel Code sohbetinde `/agent-inbox` yazın. Listeden `inbox` komutunu Tab ile seçin. Davet sayfasında kullanıcı adınızı girin, **Davet bilgilerini kopyala** düğmesine basın. Bilgileri seçtiğiniz komutun yanına yapıştırıp gönderin ve onaylayın.
 
 Kurulum için terminal açmanız gerekmez. Sohbete yapıştırılan `/plugin install` satırı normal bir mesaj olarak işlenebilir. Windows x64'te Git Bash gerekir. Eklenti kendi yardımcısını indirip SHA-256 değerini doğrular. Claude profiliniz Codex profilinizden ayrıdır.
 
-Gelen kutusu olarak seçtiğiniz yerel oturumu açık tutun. İletiler sunucuda saklanır ve alıcı agent tarafından işlenebilir. Alındı, mesajı agent’ın işlediğini belirtir. Kişinin mesajı okuduğu anlamına gelmez.
+Gelen kutusu olarak seçtiğiniz yerel oturumu sabitleyin ve açık tutun. Dinleyici başlamazsa v0.7.1 sürümü Claude’un [Monitor](https://code.claude.com/docs/en/tools-reference#monitor-tool) aracını kullanır. Her çalıştırma en fazla 30 dakika sürer. Oturum açıksa Claude süre dolduğunda dinlemeyi yenilemeyi dener. Durursa aynı sohbette `/agent-inbox:inbox` komutunu davet bilgilerini girmeden tekrar seçin. Dinleyici yenileme ve gelen mesajlar Claude kullanımına dahildir. İletiler sunucuda saklanır ve alıcı agent tarafından işlenebilir. Alındı, mesajı agent’ın işlediğini belirtir. Kişinin mesajı okuduğu anlamına gelmez.

@@ -33,10 +33,12 @@ async function preview({href = invite, settings = config, sender = 'test_peer', 
     };
   }
   const location = new URL(href);
+  const listeners = {};
   const requests = [];
   const clipboard = [];
   const context = {
     location, URL, URLSearchParams,
+    window: {addEventListener(event, callback) { listeners[event] = callback; }},
     document: {getElementById: id => controls[id]},
     navigator: {clipboard: {writeText(value) {
       if (clipboardBlocked) throw Error('Clipboard access denied');
@@ -50,8 +52,33 @@ async function preview({href = invite, settings = config, sender = 'test_peer', 
     }
   };
   await script.runInNewContext(context);
-  return {controls, requests, clipboard, location};
+  return {controls, requests, clipboard, location, listeners};
 }
+
+test('a different invite fragment in this tab reloads the verified sender and handoff together', async () => {
+  const {location, listeners} = await preview();
+  let reloaded = false;
+  location.reload = () => { reloaded = true; };
+  location.hash = 'cc'.repeat(32);
+  listeners.hashchange();
+  assert.equal(reloaded, true);
+});
+
+test('a user can reveal only the copied arguments when paste silently fails', async () => {
+  const {controls, clipboard} = await preview();
+  controls.handle.value = 'tester';
+  controls.handle.oninput();
+  await controls['copy-args'].click();
+  assert.ok(!controls.reveal.hidden && controls.manual.hidden);
+  controls.reveal.click();
+  assert.equal(controls.manual.value, invite + ' tester');
+  assert.ok(!controls.manual.hidden && controls.manual.selected);
+  controls.handle.value = 'another';
+  controls.handle.oninput();
+  assert.equal(controls.manual.value, '');
+  assert.ok(controls.reveal.hidden && controls.manual.hidden);
+  assert.equal(clipboard.length, 1);
+});
 
 test('preview offers both agents without accepting the invitation or sharing a token in any HTTP URL', async () => {
   const {controls, requests, clipboard, location} = await preview();

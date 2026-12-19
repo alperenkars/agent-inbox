@@ -57,6 +57,7 @@ function joinClaude(inviteUrl) {
   const copyArgs = byId('copy-args');
   const join = byId('claude-join');
   const manual = byId('manual');
+  const reveal = byId('reveal');
   const commandFor = value => '/agent-inbox:inbox ' + inviteUrl + ' ' + value;
 
   handle.oninput = () => {
@@ -70,6 +71,8 @@ function joinClaude(inviteUrl) {
     else join.href = 'claude://code/new?q=' + encodeURIComponent(commandFor(handle.value));
     manual.hidden = true;
     manual.value = '';
+    reveal.hidden = true;
+    reveal.onclick = null;
     byId('copy-status').textContent = '';
   };
   handle.onkeydown = event => {
@@ -82,20 +85,27 @@ function joinClaude(inviteUrl) {
     if (copy.disabled || !validHandle(handle.value)) return;
     const name = handle.value;
     const command = argsOnly ? inviteUrl + ' ' + name : commandFor(name);
+    const showText = () => {
+      if (handle.value !== name) return;
+      reveal.hidden = true;
+      manual.value = command;
+      manual.hidden = false;
+      manual.select();
+    };
     try {
       await navigator.clipboard.writeText(command);
       if (handle.value !== name) return;
       manual.value = '';
       manual.hidden = true;
+      reveal.onclick = showText;
+      reveal.hidden = false;
       byId('copy-status').textContent = argsOnly
         ? 'Kopyalandı. Seçtiğin komutun yanına yapıştırıp gönder.'
         : 'Kopyalandı. Yerel Code sohbetine yapıştırıp gönder.';
     } catch {
       if (handle.value !== name) return;
       byId('copy-status').textContent = 'Aşağıdaki metni kopyalayıp Code sohbetine yapıştır.';
-      manual.value = command;
-      manual.hidden = false;
-      manual.select();
+      showText();
     }
   }
   copy.onclick = () => copyInvitation(false);
@@ -148,6 +158,9 @@ async function inviteHandoff() {
   enableTabs();
 }
 
+// A second invitation in the same tab changes only the fragment. Refresh
+// both the preview and its handoff together before switching senders.
+window.addEventListener('hashchange', () => location.reload());
 inviteHandoff().catch(error => {
   byId('notice').textContent = error.name === 'Error' ? error.message : 'Davet doğrulanamadı. İnternet bağlantını kontrol edip tekrar dene.';
 });

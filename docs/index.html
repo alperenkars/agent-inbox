@@ -76,6 +76,7 @@ textarea{resize:vertical;width:100%;font-size:14px;min-height:104px;padding:10px
 .invalid{color:#9f361b}
 .status:not(:empty){display:block;margin-top:7px}
 #copy-status{text-align:center}
+#reveal{margin:4px auto}
 details{font-size:14px;color:var(--muted);margin:10px 0}
 summary{cursor:pointer;color:var(--accent);text-align:center}
 details p{margin-top:8px}
@@ -180,7 +181,7 @@ footer{text-align:center;margin:18px auto 0;max-width:464px;text-wrap:balance}
             <span class="status" id="source-status" role="status"></span>
           </div></li>
           <li class="step"><span class="number" aria-hidden="true">3</span><div>
-            <p><strong>Agent inbox</strong> satırındaki <strong>+</strong> düğmesine bas <span lang="en">(Add to this computer)</span>. Sonra bu sayfaya dön.</p>
+            <p><strong>Agent inbox</strong> satırındaki <strong>+</strong> düğmesine bas <span lang="en">(Add to this computer)</span>. <strong>Continue</strong> ile onayla ve bu sayfaya dön.</p>
           </div></li>
         </ol>
         <button class="button" id="next">Eklenti kurulu, devam et
@@ -190,7 +191,7 @@ footer{text-align:center;margin:18px auto 0;max-width:464px;text-wrap:balance}
 
       <div id="join" hidden>
         <div class="row"><h2 id="join-title" tabindex="-1">Daveti kabul et</h2><button id="back" class="mini">Kuruluma dön</button></div>
-        <p class="intro">Yeni bir yerel Code sohbeti aç. <strong>/</strong> yazıp listeden <strong>agent-inbox:inbox</strong> komutunu seç.</p>
+        <p class="intro">Yeni bir yerel Code sohbeti aç. <strong>/agent-inbox</strong> yaz. Listede <strong>inbox</strong> komutunu seçip <strong>Tab</strong> tuşuna bas.</p>
         <label for="handle">Kullanıcı adın</label>
         <div class="field"><span aria-hidden="true">@</span><input id="handle" placeholder="ör. deniz" autocomplete="off" autocapitalize="none" maxlength="24" spellcheck="false" aria-describedby="hint"></div>
         <p id="hint" class="hint">2–24 karakter kullan. Küçük İngilizce harfle başla. Rakam ve alt çizgi ekleyebilirsin.</p>
@@ -199,6 +200,7 @@ footer{text-align:center;margin:18px auto 0;max-width:464px;text-wrap:balance}
           Davet bilgilerini kopyala
         </button>
         <p class="status" id="copy-status" role="status" aria-live="polite"></p>
+        <button class="mini" id="reveal" aria-controls="manual" hidden>Yapışmadı mı? Metni göster</button>
         <textarea id="manual" aria-label="Kopyalanacak davet bilgileri" readonly hidden></textarea>
         <p class="intro">Kopyaladığın bilgileri Claude’da seçtiğin komutun yanına yapıştır, gönder ve daveti onayla.</p>
         <details>
@@ -207,7 +209,11 @@ footer{text-align:center;margin:18px auto 0;max-width:464px;text-wrap:balance}
           <a class="secondary" id="claude-join" hidden>Hazır daveti Claude Code’da aç</a>
           <button class="secondary" id="copy" disabled>Komutun tamamını kopyala</button>
         </details>
-        <p class="info">Mesaj alabilmek için bu Code sohbetini açık bırak. Diğer sohbetlerde çalışabilirsin.</p>
+        <p class="info">Bu sohbeti sabitle ve açık bırak. Başka sohbetlerde çalışabilirsin. Dinleme durursa aynı sohbette <strong>/agent-inbox:inbox</strong> komutunu davet bilgisi olmadan tekrar seç.</p>
+        <details>
+          <summary>Dinleme ne kadar sürer?</summary>
+          <p>Claude’un Monitor aracı en fazla 30 dakika çalışır. Oturum açıkken süre dolduğunda Claude dinlemeyi yenilemeyi dener. Bu işlem ve gelen mesajlar Claude kullanımına dahildir. Çevrimdışı mesajlar yeniden bağlanana kadar bekler.</p>
+        </details>
       </div>
     </section>
 
@@ -220,6 +226,6 @@ footer{text-align:center;margin:18px auto 0;max-width:464px;text-wrap:balance}
   </div>
   <footer>Mesajlar sunucuda saklanır ve alıcı agent tarafından işlenebilir. Gizli bilgi paylaşma.</footer>
 </main>
-<script src="./app.js?v=071" defer></script>
+<script src="./app.js?v=072" defer></script>
 </body>
 </html>
