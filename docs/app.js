@@ -1,14 +1,17 @@
 // Only deployment-owned config may name an installation source.
 async function inviteHandoff() {
+  const inviteUrl = location.href;
   const token = location.hash.slice(1);
   if (location.search || !/^[a-f0-9]{64}$/.test(token)) throw Error('Davet bağlantısı geçersiz.');
-  const res = await fetch('./config.json', {cache: 'no-store'});
+  const res = await fetch('./config.json', {cache: 'no-store', redirect: 'error'});
   if (!res.ok) throw Error('Davet hizmeti henüz yapılandırılmadı.');
   const {url, publishableKey, marketplaceRepo, marketplaceCommit, claudeMarketplaceTag} = await res.json();
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(marketplaceRepo || '') ||
+  if (typeof url !== 'string' || !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) ||
+      typeof publishableKey !== 'string' || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(publishableKey) ||
+      !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(marketplaceRepo || '') ||
       !/^[a-f0-9]{40}$/.test(marketplaceCommit || '')) throw Error('Eklenti dağıtımı henüz hazır değil.');
   const preview = await fetch(new URL('/rest/v1/rpc/gk_preview_invite', url), {
-    method:'POST', headers:{apikey:publishableKey,'Content-Type':'application/json'},
+    method:'POST', redirect:'error', headers:{apikey:publishableKey,'Content-Type':'application/json'},
     body:JSON.stringify({p_token:token})
   });
   if (!preview.ok) throw Error('Davet şu anda kontrol edilemiyor.');
@@ -18,7 +21,7 @@ async function inviteHandoff() {
     '@'+peer+' ile Codex içinde mesajlaşmak için bu daveti kabul etmek istiyorum.',
     'agent-inbox eklentisi için codex plugin marketplace add '+marketplaceRepo+' --ref '+marketplaceCommit+' ve codex plugin add agent-inbox@agent-inbox kullan. Eklentinin bu sürümündeki kurulum yönergelerini uygula.',
     'Kendi cihazım için gelen kutusunu hazırla, sabitle ve gelen mesajları alabilmem için yerel alıcıyı başlat.',
-    'Davet bağlantım: '+location.href
+    'Davet bağlantım: '+inviteUrl
   ].join('\n');
   const link = document.getElementById('open');
   link.href='codex://new?'+new URLSearchParams({prompt}).toString();
@@ -30,14 +33,19 @@ async function inviteHandoff() {
   document.getElementById('claude-open').href = 'claude://code/new?q='+encodeURIComponent(install);
   const handle = document.getElementById('handle');
   const copy = document.getElementById('copy');
+  const join = document.getElementById('claude-join');
+  const commandFor = value => '/agent-inbox:inbox '+inviteUrl+' '+value;
   handle.oninput = () => {
     copy.disabled = !/^[a-z][a-z0-9_]{1,23}$/.test(handle.value);
+    join.hidden = copy.disabled;
+    if (join.hidden) join.removeAttribute('href');
+    else join.href = 'claude://code/new?q='+encodeURIComponent(commandFor(handle.value));
     document.getElementById('manual').hidden = true;
     document.getElementById('copy-status').textContent = '';
   };
   copy.onclick = async () => {
-    if (copy.disabled) return;
-    const command = '/agent-inbox:inbox '+location.href+' '+handle.value;
+    if (copy.disabled || !/^[a-z][a-z0-9_]{1,23}$/.test(handle.value)) return;
+    const command = commandFor(handle.value);
     try {
       await navigator.clipboard.writeText(command);
       document.getElementById('copy-status').textContent = 'Kopyalandı. Code sohbetine yapıştırıp gönder.';

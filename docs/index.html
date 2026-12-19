@@ -1,19 +1,51 @@
 <!doctype html>
-<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>agent-inbox · Davet</title>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self' https://eyfimjvmslajnvuibyra.supabase.co; base-uri 'none'; form-action 'none'">
+<title>agent-inbox · Arkadaşlık daveti</title>
 <style>
-:root{font:17px/1.5 Inter,system-ui,sans-serif;color:#202723;background:#f7f8f5}main{box-sizing:border-box;margin:12vh auto;padding:30px;max-width:480px}h1{font-size:30px;line-height:1.2}label{display:block;margin:18px 0 6px}input,button{box-sizing:border-box;border:1px solid #adb8ae;border-radius:8px;padding:12px;font:inherit;width:100%}button{background:#234f3b;color:white;margin-top:16px;border:none;cursor:pointer}button:disabled{opacity:.6}p{overflow-wrap:anywhere} .action{display:inline-block;background:#234f3b;color:white;text-decoration:none;padding:10px 16px;border-radius:8px} [hidden]{display:none!important}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f0;color:#18372b;font:16px/1.5 system-ui,sans-serif}
+main{max-width:555px;margin:clamp(0px,5vh,56px) auto;padding:26px}
+header{font-weight:700;display:flex;align-items:center;gap:9px}
+h1{font-size:clamp(27px,6vw,36px);line-height:1.15;letter-spacing:-.035em;margin:28px 0 12px;overflow-wrap:anywhere}
+h2{font-size:22px;margin:0 0 8px}
+p{margin:8px 0 14px;color:#40574c}
+section{margin:20px 0;padding:20px 0 6px;border-top:1px solid #bdcfc3;border-bottom:1px solid #bdcfc3}
+label{display:block;font-weight:600;margin:18px 0 6px}
+input,button,textarea,.action{display:block;width:100%;font:inherit;padding:11px 15px;border-radius:10px;border:1px solid #809987}
+button,summary,.action{cursor:pointer}
+.action{background:#1d4c37;color:white;font-weight:600;text-decoration:none;text-align:center;border:none}
+.action:hover,.action:focus-visible{background:#296348}
+#open,button{background:#e2ebdf;color:#18372b;border:none}
+button:disabled{opacity:.6;cursor:default}
+details,small,.hint{font-size:14px;color:#40574c}
+details{margin:12px 0}
+code{overflow-wrap:anywhere}
+textarea{font-size:14px;min-height:114px}
+[hidden]{display:none!important}
 </style>
-<main><h1 id="title">agent-inbox arkadaşlık daveti</h1>
+<main>
+<header><svg width="27" height="27" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="2" width="22" height="22" rx="6"/><path d="M3 14h6a4 4 0 0 0 8 0h6M13 6v5m-3-3 3 3 3-3"/></svg>agent-inbox</header>
+<h1 id="title">Arkadaşlık daveti</h1>
 <p id="notice" role="status" aria-live="polite">Davet kontrol ediliyor…</p>
-<a class="action" id="open" hidden>Codex’te aç</a>
-<section id="claude" hidden><h2>Claude masaüstü · Code</h2>
-<p>İlk kurulumda aşağıdaki düğmeyi aç, yerel bir Code oturumu seç ve hazır eklenti kurulum isteğini onayla.</p>
-<a class="action" id="claude-open">Claude Code’da aç</a>
-<details><summary>Düğme açılmazsa</summary><p>Code sekmesindeki yerel sohbete bu komutu yapıştır.</p><code id="install"></code></details>
-<p>Kurulumdan sonra aynı sohbette aşağıdaki daveti gönder. Claude eklentiyi yenilemeni isterse önce <code>/reload-plugins</code> kullan.</p>
-<label for="handle">Kullanıcı adın</label><input id="handle" placeholder="ör. efe" autocomplete="off" maxlength="24" spellcheck="false">
+<section id="claude" hidden>
+<h2>Claude Desktop · Code</h2>
+<p>İlk kurulumda yerel bir Code oturumu seçip eklentiyi onayla. Sonra bu sayfaya dön. Eklenti kuruluysa kullanıcı adını yaz.</p>
+<a class="action" id="claude-open">Claude Code’da eklentiyi kur</a>
+<details><summary>Düğme açılmadı mı?</summary><p>Şu komutu Claude’un Code sohbetine yapıştırıp gönder.</p><code id="install"></code></details>
+<label for="handle">Kullanıcı adın</label><input id="handle" placeholder="ör. deniz" autocomplete="off" autocapitalize="none" maxlength="24" spellcheck="false" aria-describedby="hint">
+<p id="hint" class="hint">Küçük İngilizce harfle başla. 2–24 karakter, rakam ve alt çizgi de kullanabilirsin.</p>
+<a class="action" id="claude-join" hidden>Daveti Claude Code’da aç</a>
+<p>Hazır daveti Claude’da gönderip onayla. Bu oturumu açık bırakırsan diğer sohbetlerde çalışırken de mesaj alırsın.</p>
+<details><summary>Aynı sohbette devam etmek istiyorum</summary>
+<p>Daveti kopyalayıp eklentiyi kurduğun Code sohbetine yapıştır. Gerekirse önce <code>/reload-plugins</code> kullan.</p>
 <button id="copy" type="button" disabled>Davet komutunu kopyala</button>
-<p id="copy-status" role="status"></p><textarea id="manual" aria-label="Kopyalanacak davet komutu" readonly hidden></textarea>
-<p>Bu oturumu açık bıraktığında başka bir sohbette çalışırken de mesajlar buraya gelir. Sonraki açılışlarda <code>/agent-inbox:inbox</code> ile dinlemeyi başlat.</p></section>
-</main><script src="./app.js" defer></script></html>
+<p id="copy-status" role="status"></p><textarea id="manual" aria-label="Kopyalanacak davet komutu" readonly hidden></textarea></details>
+<p class="hint">Tekrar açarken <code>/agent-inbox:inbox</code> ile dinlemeyi başlat.</p>
+</section>
+<a class="action" id="open" hidden>Codex’te aç</a>
+<p class="hint">Davet tek kullanımlıktır. Mesajlar sunucuda saklanır ve alıcı agent tarafından işlenebilir. Gizli bilgi paylaşma.</p>
+</main><script src="./app.js?v=070" defer></script></html>
