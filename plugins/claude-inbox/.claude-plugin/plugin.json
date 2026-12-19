@@ -1,7 +1,7 @@
 {
   "name": "agent-inbox",
-  "version": "0.6.0",
-  "description": "Receive links in a dedicated Claude Code session and reply from the same inbox.",
+  "version": "0.7.0-beta.1",
+  "description": "Codex ve Claude Code için kişisel arkadaş rehberi ve gelen kutusu.",
   "author": {
     "name": "alperenkars"
   }

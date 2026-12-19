@@ -17,19 +17,33 @@ if [ "${1:-}" = claude-listen ]; then
   done
   [ -f "$AGENT_INBOX_DIR/claude-enrolled.json" ] || { echo "Enrollment is pending. Reopen the inbox skill after joining." >&2; exit 1; }
 fi
-version=0.6.0
+here=$(cd "$(dirname "$0")" && pwd)
+expected=$(awk -v name="$asset" '$2 == name {print $1}' "$here/SHA256SUMS")
+[ -n "$expected" ] || { echo "No verified package for this platform. Use a built marketplace." >&2; exit 1; }
+verify() {
+  if command -v sha256sum >/dev/null; then actual=$(sha256sum "$1"); else actual=$(shasum -a 256 "$1"); fi
+  [ "${actual%% *}" = "$expected" ] || { echo "Checksum mismatch" >&2; exit 1; }
+}
+if [ -f "$here/../bin/$asset" ]; then
+  verify "$here/../bin/$asset"
+  exec "$here/../bin/$asset" "$@"
+fi
+version=0.7.0-beta.1
+# Claude's marketplace selector uses a numeric Git tag. Keep the beta's
+# on-device cache separate from future stable builds.
+release_tag=v0.7.0
 dir="$AGENT_INBOX_DIR/bin/$version"
 bin="$dir/$asset"
 if [ ! -x "$bin" ]; then
-  [ "${1:-}" = claude-join ] || { echo "Run the join skill first." >&2; exit 1; }
+  [ "${1:-}" = claude-join ] || [ -f "$AGENT_INBOX_DIR/claude-enrolled.json" ] || { echo "Run the join skill first." >&2; exit 1; }
   mkdir -p "$dir"
   temp=$(mktemp "$dir/download.XXXXXX")
   trap 'rm -f "$temp"' EXIT
-  curl -fsSL --proto '=https' --proto-redir '=https' "https://github.com/alperenkars/agent-inbox/releases/download/v$version/$asset" -o "$temp"
-  expected=$(awk -v name="$asset" '$2 == name {print $1}' "$(dirname "$0")/SHA256SUMS")
-  if command -v sha256sum >/dev/null; then actual=$(sha256sum "$temp"); else actual=$(shasum -a 256 "$temp"); fi
-  [ -n "$expected" ] && [ "${actual%% *}" = "$expected" ] || { echo "Checksum mismatch" >&2; exit 1; }
+  curl -fsSL --proto '=https' --proto-redir '=https' "https://github.com/alperenkars/agent-inbox/releases/download/$release_tag/$asset" -o "$temp"
+  verify "$temp"
   chmod 700 "$temp"
   mv "$temp" "$bin"
+else
+  verify "$bin"
 fi
 exec "$bin" "$@"
