@@ -37,8 +37,13 @@ async function flow(chrome,agent,custom) {
     const name=u.pathname.split('/').pop();
     seen.push(name);
     let result=[];
-    if(name==='gk_begin_enrollment')result=randomUUID();
+    if(name==='gk_begin_verified_enrollment'){
+      assert.deepEqual(route.request().postDataJSON(),{p_kind:'invite',
+        p_digest:require('node:crypto').createHash('sha256').update('a'.repeat(64)).digest('hex')});
+      result=randomUUID();
+    }
     if(name==='gk_connection')result=true;
+    if(name==='gk_stream_ticket')result='c'.repeat(64);
     if(name==='signup')result={access_token:'test',refresh_token:'test',expires_in:3600,user:{id}};
     if(name==='gk_preview_invite')result='friend';
     if(name==='gk_claim_invite')result=randomUUID();
@@ -75,7 +80,7 @@ async function flow(chrome,agent,custom) {
   },{timeoutMs:15000,networkRef:custom?ref:''});
   assert.equal(result,'paired');
   await page.getByText('Hesap eşlendi.').waitFor();
-  for(const name of ['signup','gk_claim_invite','gk_new_device_code']){
+  for(const name of ['gk_begin_verified_enrollment','signup','gk_claim_invite','gk_new_device_code']){
     assert.equal(seen.filter(n=>n===name).length,1);
   }
   console.log('PASS',panel,agent,'fresh profile, simulated invite, local pairing, one code');

@@ -17,7 +17,7 @@ test('panel is self contained, hash pinned, limited to pilot connections and con
     assert.equal(blocks.length,1);
     assert.ok(html.includes(tag+"-src 'sha256-"+digest(blocks[0][1])+"'"));
   }
-  assert.ok(html.includes('connect-src '+cfg.url+' '+cfg.url.replace('https:','wss:')+';'));
+  assert.ok(html.includes('connect-src '+cfg.url+' '+cfg.relayUrl+';'));
   assert.ok(html.includes(cfg.publishableKey));
   assert.ok(!/<script src=|<iframe|sb_secret_[A-Za-z0-9_-]{10}|\/Users\/|@alperen_claude|eyJhbGciOi[A-Za-z0-9_-]{16}/.test(html));
   assert.ok(gzipSync(html).length<100000);

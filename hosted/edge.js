@@ -20,7 +20,7 @@ Deno.serve(async req=>{
   try {
     const claude=new URL(req.url).pathname.endsWith('/claude');
     const html=asset;
-    return await handleMcp(req,{html,origin,supabaseUrl,
+    return await handleMcp(req,{html,origin,supabaseUrl,relayUrl:'__RELAY__',
       claudeServerUrl:claude?supabaseUrl+'/functions/v1/agent-inbox/claude':undefined});
   } catch {
     return new Response('Panel unavailable',{status:503,headers:{'Cache-Control':'no-store'}});

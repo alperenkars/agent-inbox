@@ -121,15 +121,22 @@ async function main(){
     autoRefreshToken:['watch','claude-listen'].includes(command),detectSessionInUrl:false}});
   try{
     let session=(await data(db.auth.getSession())).session;
-    if(!session && (['identity','setup','join','claude-join'].includes(command)) && !cfg.id) session=(await data(require('./enrollment.cjs').signIn(db))).session;
+    const enrollment=require('./enrollment.cjs');
+    const joining=command==='join'||command==='claude-join';
+    const token=joining?new URL(args[0]).hash.slice(1):undefined;
+    if(!session && (joining||command==='identity'||command==='setup') && !cfg.id) {
+      const intent=joining?{kind:'invite',code:token}:undefined;
+      session=(await data(enrollment.signIn(db,'',undefined,intent))).session;
+    }
     check(session,'No saved session; run setup on this device.');
     const me=session.user.id;
     check(!cfg.id || cfg.id===me,"Local identity changed; restore the original device session.");
     if(command==='identity'){
       write(configPath,{...cfg,id:me});console.log(JSON.stringify({device:me,handle:cfg.handle}));
-    }else if(command==='join'||command==='claude-join'){
-      const token=new URL(args[0]).hash.slice(1);
-      const contact=await data(db.rpc('gk_claim_invite',{p_token:token,p_handle:cfg.handle}));
+    }else if(joining){
+      const result=await db.rpc('gk_claim_invite',{p_token:token,p_handle:cfg.handle});
+      if(await enrollment.resetIntent(db,result.error,me)) throw Error('Bağlantı değişti. Yeniden dene.');
+      const contact=await data(result);
       write(configPath,{...cfg,id:me});
       if(command==='claude-join'){
         write(path.join(ROOT,'claude-enrolled.json'),{id:me});

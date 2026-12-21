@@ -30,7 +30,7 @@ function fixture() {
       }};
     },
     async rpc(name, args) {
-      if (name==='gk_begin_enrollment') return {error:{code:'PGRST202'}};
+      if (['gk_begin_enrollment','gk_begin_verified_enrollment'].includes(name)) return {error:{code:'PGRST202'}};
       state.calls.push([name, args]);
       state.profile = owner;
       return {data:owner.id};
@@ -89,7 +89,7 @@ test('a lost reply can recover the named device without replaying the consumed c
   const {db, cfg, owner, state} = fixture();
   let attempts = 0;
   db.rpc = async name => {
-    if(name==='gk_begin_enrollment')return {error:{code:'PGRST202'}};
+    if(['gk_begin_enrollment','gk_begin_verified_enrollment'].includes(name))return {error:{code:'PGRST202'}};
     attempts++;
     state.profile = owner;
     throw Error('private-session ' + code);
@@ -104,7 +104,7 @@ test('a lost reply can recover the named device without replaying the consumed c
 test('expired codes do not expose RPC details or prevent a fresh attempt', async () => {
   const {db, cfg, state} = fixture();
   const normal = db.rpc;
-  db.rpc = async name => name==='gk_begin_enrollment'?normal(name):({error:{message:code}});
+  db.rpc = async name => ['gk_begin_enrollment','gk_begin_verified_enrollment'].includes(name)?normal(name):({error:{message:code}});
   await assert.rejects(linkDevice(db, code), err => !err.stack.includes(code));
   db.rpc = normal;
   assert.deepEqual(await linkDevice(db, 'a'.repeat(64)), cfg);
@@ -115,7 +115,7 @@ test('pairing rejects malformed, switched or stale identities after the RPC', as
   for (const issue of ['wrong owner','wrong handle','missing','account changed','bad rpc','malformed']) {
     const {db, owner, state} = fixture();
     db.rpc = async name => {
-      if(name==='gk_begin_enrollment') return {error:{code:'PGRST202'}};
+      if(['gk_begin_enrollment','gk_begin_verified_enrollment'].includes(name)) return {error:{code:'PGRST202'}};
       state.profile = {...owner};
       if (issue === 'wrong owner') state.profile.id = randomUUID();
       if (issue === 'wrong handle') state.profile.handle = 'different_handle';
@@ -155,7 +155,11 @@ test('Supabase SDK reopens a paired session from isolated storage and sees revoc
   async function fetch(url, options) {
     const {pathname, search} = new URL(url);
     assert.equal(search.includes(code), false);
-    if (pathname === '/rest/v1/rpc/gk_begin_enrollment') return Response.json(ticket);
+    if (pathname === '/rest/v1/rpc/gk_begin_verified_enrollment') {
+      assert.deepEqual(JSON.parse(options.body), {p_kind:'device',
+        p_digest:require('node:crypto').createHash('sha256').update(code).digest('hex')});
+      return Response.json(ticket);
+    }
     if (pathname === '/auth/v1/signup') {
       assert.deepEqual(JSON.parse(options.body).data,{gk_ticket:ticket});
       signups++;

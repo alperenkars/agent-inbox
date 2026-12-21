@@ -1,0 +1,19 @@
+{
+  "name": "agent-inbox-relay",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-05-15",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  "observability": { "enabled": false },
+  "vars": {
+    "SUPABASE_URL": "https://eyfimjvmslajnvuibyra.supabase.co",
+    "PUBLISHABLE_KEY": "sb_publishable_BTKXU4cSBxMtjpGRD4kznQ_eojEA1C7"
+  },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "ratelimits": [
+    { "name": "LISTEN_LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
+    { "name": "WAKE_LIMIT", "namespace_id": "1002", "simple": { "limit": 600, "period": 60 } }
+  ]
+}

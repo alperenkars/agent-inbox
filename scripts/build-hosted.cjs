@@ -22,7 +22,7 @@ for(const custom of starter ? [false,true] : [false]) {
   const sha=(v,enc='base64')=>createHash('sha256').update(v).digest(enc);
   const policy=[
     "default-src 'none'", "script-src 'sha256-"+sha(js)+"'", "style-src 'sha256-"+sha(css)+"'",
-    'connect-src '+(custom?'https://*.supabase.co wss://*.supabase.co':config.url+' '+config.url.replace('https:','wss:'))+(starter?' http://127.0.0.1:43189':''),
+    'connect-src '+(custom?'https://*.supabase.co wss://*.supabase.co':config.url+' '+config.relayUrl)+(starter?' http://127.0.0.1:43189':''),
     "base-uri 'none'", "form-action 'none'", "object-src 'none'"
   ].join('; ');
   let html=read('chat/index.html')
@@ -41,7 +41,7 @@ for(const custom of starter ? [false,true] : [false]) {
   if(!html.includes('id="enroll"')||!html.includes('id="add-peer"')||/sb_secret_[A-Za-z0-9_-]{8,}|<script src=/.test(html)) throw Error('Unsafe or incomplete panel');
   const digest=sha(html,'hex');
   const edge=read('hosted/mcp.js')+'\n'+read('hosted/edge.js')
-    .replaceAll('__PANEL_DIGEST__',digest).replaceAll('__PROJECT__',config.url);
+    .replaceAll('__PANEL_DIGEST__',digest).replaceAll('__PROJECT__',config.url).replaceAll('__RELAY__',config.relayUrl);
   fs.mkdirSync(dest,{recursive:true});
   fs.writeFileSync(path.join(dest,'index.html'),html);
   if(!starter)fs.writeFileSync(path.join(dest,'index.ts'),edge);

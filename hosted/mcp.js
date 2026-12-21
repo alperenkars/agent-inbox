@@ -36,11 +36,11 @@ async function readBody(request) {
 
 // A dedicated Claude connector may opt in to a stable sandbox origin. Never
 // derive its identity from client metadata, Host, or forwarding headers.
-async function panelMetadata(supabaseUrl, claudeServerUrl) {
+async function panelMetadata(supabaseUrl, claudeServerUrl, relayUrl) {
   const url = new URL(supabaseUrl);
   if (url.protocol !== 'https:' || url.hostname.includes('*') ||
       ![url.origin, url.origin+'/'].includes(supabaseUrl)) throw Error();
-  const ui = {csp:{connectDomains:[url.origin, 'wss://'+url.host], resourceDomains:[]}};
+  const ui = {csp:{connectDomains:[url.origin, relayUrl || 'wss://'+url.host], resourceDomains:[]}};
   if (claudeServerUrl) {
     const endpoint = new URL(claudeServerUrl);
     if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password ||
@@ -65,7 +65,7 @@ function matchesHeader(value, name) {
 // resources/read arrives, keeping discovery independent of static hosting.
 // origin is an exact trusted browser origin configured by the deployment.
 // Clients such as native hosts and backend proxies can omit Origin.
-export async function handleMcp(request, {html, origin, supabaseUrl, claudeServerUrl}) {
+export async function handleMcp(request, {html, origin, supabaseUrl, claudeServerUrl, relayUrl}) {
   const incoming = request.headers;
   const headers = new Headers({
     'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff', 'Vary':'Origin'
@@ -147,7 +147,7 @@ export async function handleMcp(request, {html, origin, supabaseUrl, claudeServe
       if (typeof params.uri !== 'string') return invalid();
       if (params.uri !== resource.uri) return fail(latest ? -32602 : -32002, 'Resource not found');
       try {
-        const _meta = await panelMetadata(supabaseUrl, claudeServerUrl);
+        const _meta = await panelMetadata(supabaseUrl, claudeServerUrl, relayUrl);
         const text = typeof html === 'function' ? await html() : html;
         if (typeof text !== 'string' || !text.trim()) throw Error();
         return ok({contents:[{uri:resource.uri, mimeType:resource.mimeType, text, _meta}]});

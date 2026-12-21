@@ -1,5 +1,6 @@
 'use strict';
 const {uuid} = require('./envelope.cjs');
+const enrollment = require('./enrollment.cjs');
 
 const isId = value => typeof value === 'string' && uuid.test(value);
 const isHandle = value => typeof value === 'string' && /^[a-z][a-z0-9_]{1,23}$/.test(value);
@@ -18,10 +19,10 @@ async function request(run, message) {
   throw Error(message);
 }
 
-async function authId(db, create = false) {
+async function authId(db, code) {
   let data = await request(() => db.auth.getSession(), sessionError);
-  if (create && data?.session === null) {
-    data = await request(() => require('./enrollment.cjs').signIn(db), sessionError);
+  if (code && data?.session === null) {
+    data = await request(() => enrollment.signIn(db,'',undefined,{kind:'device',code}), sessionError);
   }
   const id = data?.session?.user?.id;
   if (!isId(id)) throw Error(sessionError);
@@ -58,7 +59,7 @@ async function linkDevice(db, code, {expectedHandle} = {}) {
   if (pairing.has(db)) throw Error('Cihaz bağlantısı zaten başlatıldı.');
   pairing.add(db);
   try {
-    const deviceId = await authId(db, true);
+    const deviceId = await authId(db, code);
     const current = await profile(db, deviceId);
     if (current) {
       // A previous attempt may have committed before saving its result.
@@ -66,8 +67,11 @@ async function linkDevice(db, code, {expectedHandle} = {}) {
       if (current.id !== deviceId && current.handle === expectedHandle) return current;
       throw Error('Bu cihaz zaten bir hesaba bağlı.');
     }
-    const owner = await request(() => db.rpc('gk_link_device', {p_code:code}),
-      'Cihaz bağlanamadı. Kodu ve bağlantıyı kontrol et.');
+    const owner = await request(async () => {
+      const result = await db.rpc('gk_link_device', {p_code:code});
+      await enrollment.resetIntent(db, result.error, deviceId);
+      return result;
+    }, 'Cihaz bağlanamadı. Kodu ve bağlantıyı kontrol et.');
     if (!isId(owner) || owner === deviceId) throw Error(profileError);
     const linked = await profile(db, deviceId);
     if (!linked || linked.id !== owner ||

@@ -62,12 +62,13 @@ if(embedded) {
   send('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'agent-inbox',version:'1.0.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}},'*',id);
 }
 
-async function session(create=false) {
+async function session(create=false,intent) {
   let {data,error}=await db.auth.getSession();
   if(error) throw fail('Oturum doğrulanamadı.');
   if(!data.session && create) {
-    ({data,error}=await enrollment.signIn(db,$('website')?.value));
+    ({data,error}=await enrollment.signIn(db,$('website')?.value,undefined,intent));
     if(error && limitMessage(error)) throw fail(limitMessage(error));
+    if(error?.code==='42501') throw fail('Bağlantı geçersiz veya süresi dolmuş.');
   }
   if(error || (!data.session && create)) throw fail('Oturum açılamadı. Tekrar dene.');
   expectedUser=data.session?.user.id;
@@ -130,13 +131,14 @@ async function preview(code) {
 async function submit() {
   if(INBOX_START && INBOX_SIGNUP && !profile && !invite && !handle.hidden) {
     const {register}=require('./signup.js');
-    return register({db,session,handle,nameOk,fail,enter});
+    return register({db,session,handle,nameOk,fail,enter,resetIntent:enrollment.resetIntent});
   }
   if(invite) {
     const name=profile?.handle || handle.value.trim().toLowerCase().replace(/^@/,'');
     if(!nameOk(name)) throw fail('2–24 karakter kullan. Harfle başla, a–z, 0–9 ve _ geçerli.');
-    await session(true);
+    const uid=await session(true,{kind:'invite',code:invite.code});
     const {error}=await db.rpc('gk_claim_invite',{p_token:invite.code,p_handle:name});
+    if(error?.code==='PT409' && await enrollment.resetIntent(db,error,uid)) throw fail('Bağlantı değişti. Yeniden dene.');
     if(error) throw fail(limitMessage(error) || (error.code==='23505'?'Bu kullanıcı adı alınmış.':'Davet kabul edilemedi.'));
     return enter(invite.from);
   }
@@ -144,8 +146,9 @@ async function submit() {
   const code=inviteCode(raw);
   if(code) return preview(code);
   if(profile || !valid(raw)) throw fail('Geçerli bir davet bağlantısı gir.');
-  await session(true);
+  const uid=await session(true,{kind:'device',code:raw});
   const {error}=await db.rpc('gk_link_device',{p_code:raw});
+  if(error?.code==='PT409' && await enrollment.resetIntent(db,error,uid)) throw fail('Bağlantı değişti. Yeniden dene.');
   if(error) throw fail(limitMessage(error) || 'Cihaz kodu geçersiz veya süresi dolmuş.');
   entry.value='';
   return enter();

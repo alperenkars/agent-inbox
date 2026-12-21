@@ -4,8 +4,8 @@
 const source=require('./source-sql.cjs')();
 const start=source.indexOf('-- 009_limits.sql');
 const end=source.indexOf('create function public.gk_network_version()');
-if(start<0 || end<=start || !source.includes('-- 011_enrollment.sql')) throw Error('Missing migration');
-process.stdout.write(`-- Agent Inbox · 008 to 011
+if(start<0 || end<=start || !source.includes('-- 013_stream.sql')) throw Error('Missing migration');
+process.stdout.write(`-- Agent Inbox · 008 to 013
 begin;
 set local lock_timeout = '5s';
 do $$begin

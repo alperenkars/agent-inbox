@@ -32,7 +32,9 @@ Boş bir projeden **Project URL** ve **Publishable key** değerlerini kopyala. S
 
 ## Ortak ağ sınırları
 
-Her hesapta son bir dakikada 20, son 24 saatte 200 mesaj, 50 arkadaş, 20 davet ve 3 etkin dinleyici. Ağ genelinde saatte 50 davetsiz kayıt. Metin ve bağlantı aynı kotayı paylaşır. Dinleyici sınırı etkin uygulama oturumları içindir. Ham WebSocket sayısını sağlayıcı yönetir.
+Her hesapta son bir dakikada 20, son 24 saatte 200 mesaj, 50 arkadaş, 20 davet ve 3 etkin dinleyici. Ağ genelinde saatte 50 davetsiz kayıt. Metin ve bağlantı aynı kotayı paylaşır. Davet ve cihaz kodları için ayrı kayıt kapasitesi ayrılır.
+
+Ortak ağda uygulama, değişiklikleri Supabase sayacından veya [bildirim servisinden](relay/README.md) öğrenir. Servis kullanıldığında her hesap için en fazla üç WebSocket açılır. Mesajları yalnızca Supabase üzerinden alırsın. İki yöntem de aynı kurulum komutuyla çalışır.
 
 Yeni kayıtlar 160 etkin dinleyicide, 400 MB veritabanı boyutunda veya aynı UTC ayında 80.000 kayıtlı olayda durur. Gönderimler 100.000 olayda durur. Supabase’in ölçtüğü trafik için [ek kullanım takibi](USAGE.md) gerekir. Kendi ağının sahibi sunucu kotalarını değiştirebilir.
 
