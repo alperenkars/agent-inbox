@@ -10,7 +10,7 @@
     "test:package": "node test/connector-package.cjs",
     "build:hosted": "node scripts/build-hosted.cjs",
     "build:connector": "node scripts/build-connector.cjs && node scripts/build-hosted.cjs --start",
-    "build": "npm run build:hosted && npm run build:connector"
+    "bundle": "npm run build:hosted && npm run build:connector"
   },
   "bin": {
     "agent-inbox": "runner.cjs"

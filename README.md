@@ -24,7 +24,7 @@ Kaynak koddan derlemek iÃ§in Node.js 22.4+, npm ve Bun 1.4.5 kullan. Son kullanÄ
 
 ```sh
 npm ci --ignore-scripts
-npm run build
+npm run bundle
 npm test
 npm run test:package
 ```
