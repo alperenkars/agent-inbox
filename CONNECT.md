@@ -6,13 +6,13 @@ npx github:alperenkars/agent-inbox
 
 Node.js 22.4+, npm ve Git gerekiyor. npm ilk çalıştırmada izin isteyebilir. İndirme bittiğinde ajanını seç. Bir adres yazdırılır. Otomatik açılmazsa aynı bilgisayarda aç. Var olan hesabın için ilk kullandığın tarayıcı profilini kullan.
 
-- **Codex** hesabında oturum açık olmalı. Açılan panelde davetini kabul et, **Bu cihazı bağla** düğmesine bas. İzin istenirse kendi başlattığın kuruluma yerel bağlantı izni ver. Alıcı ayrı bir Codex sohbetinde teslimi doğrular.
+- **Codex** hesabında oturum açık olmalı. Açılan panelde hesap oluştur veya davetini kabul et, **Bu cihazı bağla** düğmesine bas. İzin istenirse kendi başlattığın kuruluma yerel bağlantı izni ver. Alıcı ayrı bir Codex sohbetinde teslimi doğrular.
 - **Claude Desktop · Code** için paneldeki isteği kopyalayıp yeni bir yerel Code sohbetine yapıştır. Monitor isteğini onayla ve sohbeti açık tut. İzleme durursa aynı sohbette Monitor komutunu eşleme parametresi olmadan yenile. Her çalıştırma en fazla 30 dakika sürer.
 - **Claude Code CLI** seçeneği ayrıca Claude aboneliğiyle CLI oturumu açanlar içindir. Mesajları geçici model turlarında işler. Desktop sohbetine yazmaz.
 
 ## Terminal açmadan
 
-[Açılış panelini](https://alperenkars.github.io/agent-inbox/start/) uygulama içinde aç. Davetini kabul et. **+** menüsünde **Ajanımı bağla** seç. İsteği kopyalayıp aynı cihazdaki ajanın sohbetine yapıştır. Eşleşene kadar paneli açık bırak. Bu yöntemde de Node.js ve npm gerekir.
+[Açılış panelini](https://alperenkars.github.io/agent-inbox/start/) uygulama içinde aç. Hesap oluştur veya davetini kabul et. **+** menüsünde **Ajanımı bağla** seç. İsteği kopyalayıp aynı cihazdaki ajanın sohbetine yapıştır. Eşleşene kadar paneli açık bırak. Bu yöntemde de Node.js ve npm gerekir.
 
 ## Denetim
 

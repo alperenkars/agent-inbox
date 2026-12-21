@@ -4,11 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {filename} = require('./build-connector.cjs');
 const root = path.resolve(__dirname, '..');
+fs.mkdirSync(path.join(root,'docs/npm/mit'), {recursive:true});
 for (const [from,to] of [
   ['connector/package/runner.cjs','runner.cjs'],
   ['start/index.html','docs/start/index.html'],
-  ['connector/'+filename,'docs/npm/'+filename],
-  ['connector/'+filename+'.sha256','docs/npm/'+filename+'.sha256']
+  ['connector/'+filename,'docs/npm/mit/'+filename],
+  ['connector/'+filename+'.sha256','docs/npm/mit/'+filename+'.sha256']
 ]) {
   fs.copyFileSync(path.join(root,'dist',from),path.join(root,to));
 }

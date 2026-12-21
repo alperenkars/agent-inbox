@@ -2,7 +2,7 @@
 // Only the installer on this computer can complete the second step.
 const endpoint = 'http://127.0.0.1:43189';
 const lifetime = 5 * 60 * 1000;
-const source = /^https:\/\/alperenkars\.github\.io\/agent-inbox\/npm\/agent-inbox-\d+\.\d+\.\d+(?:-beta\.\d+)?\.tgz$/;
+const source = /^https:\/\/alperenkars\.github\.io\/agent-inbox\/npm\/(?:mit\/)?agent-inbox-\d+\.\d+\.\d+(?:-beta\.\d+)?\.tgz$/;
 
 function instructions(agent, packageUrl, challenge) {
   const run = 'npx --yes ' + packageUrl;

@@ -6,7 +6,7 @@ const {createHash}=require('node:crypto');
 const root=path.resolve(__dirname,'..');
 const {version,license='UNLICENSED'}=require('../package.json');
 const filename='agent-inbox-'+version+'.tgz';
-const publicUrl='https://alperenkars.github.io/agent-inbox/npm/'+filename;
+const publicUrl='https://alperenkars.github.io/agent-inbox/npm/mit/'+filename;
 module.exports={version,filename,publicUrl};
 if (require.main===module) {
   const out=path.join(root,'dist/connector');
