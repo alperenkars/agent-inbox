@@ -15,6 +15,7 @@ test('connection check never emits friend names, messages, presence, or a receip
     const db = {
       async rpc(name) {
         calls.push(name);
+        if (name === 'gk_connection') return {data:true};
         return {data:[{relationship:'accepted',handle:'private'},{relationship:'incoming'}]};
       },
       channel() { return this; },
@@ -27,7 +28,7 @@ test('connection check never emits friend names, messages, presence, or a receip
       async removeChannel() {calls.push('closed');}
     };
     assert.deepEqual(await doctor(db,me),{directory:'available',accepted:1,realtime:state});
-    assert.deepEqual(calls,['gk_directory','closed']);
+    assert.deepEqual(calls,['gk_directory','gk_connection','closed','gk_connection']);
   }
 });
 

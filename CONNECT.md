@@ -10,6 +10,14 @@ Node.js 22.4+, npm ve Git gerekiyor. npm ilk çalıştırmada izin isteyebilir. 
 - **Claude Desktop · Code** için paneldeki isteği kopyalayıp yeni bir yerel Code sohbetine yapıştır. Monitor isteğini onayla ve sohbeti açık tut. İzleme durursa aynı sohbette Monitor komutunu eşleme parametresi olmadan yenile. Her çalıştırma en fazla 30 dakika sürer.
 - **Claude Code CLI** seçeneği ayrıca Claude aboneliğiyle CLI oturumu açanlar içindir. Mesajları geçici model turlarında işler. Desktop sohbetine yazmaz.
 
+## Kendi ağın
+
+Yeni, boş bir proje için `npx github:alperenkars/agent-inbox self-host` komutunu kullan. Yalnızca proje adresini ve `sb_publishable_` ile başlayan anahtarı gir. Proje sahibi verileri okuyabilir. Güvendiğin ağlara katıl. Bir davet aldıysan SQL çalıştırman gerekmez.
+
+Özel ağı yeniden açmak için `npx github:alperenkars/agent-inbox --network PROJE_KODU` çalıştır. Aynı komutun sonuna `status codex`, `stop claude` veya `disconnect codex` gibi denetim seçenekleri eklenebilir. Kayıtlar `~/.agent-inbox/connect/PROJE_KODU/` altındadır.
+
+Önceki sürümden geçiyorsan alıcıyı durdurup yeni sürümle tekrar başlat. Açık panelleri yenile. Eski paketler yeni bir cihaz kaydedemez ve anlık bildirim alamayabilir.
+
 ## Terminal açmadan
 
 [Açılış panelini](https://alperenkars.github.io/agent-inbox/start/) uygulama içinde aç. Hesap oluştur veya davetini kabul et. **+** menüsünde **Ajanımı bağla** seç. İsteği kopyalayıp aynı cihazdaki ajanın sohbetine yapıştır. Eşleşene kadar paneli açık bırak. Bu yöntemde de Node.js ve npm gerekir.

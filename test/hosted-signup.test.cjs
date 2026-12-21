@@ -52,7 +52,10 @@ async function fixture(opts = {}) {
   window.parent = window;
   const context = vm.createContext({
     document:{getElementById:id => nodes[id], createElement:element},
-    INBOX_START:!opts.legacy, INBOX_SIGNUP:!opts.inviteOnly, window, location:{hash:opts.hash || '', search:''}, history:{replaceState() {}},
+    INBOX_START:!opts.legacy, INBOX_SIGNUP:!opts.inviteOnly, window, location:{hash:opts.hash || '', search:opts.search||''}, history:{replaceState() {}},
+    panelNetwork:require('../hosted/network.js').panelNetwork, INBOX_NETWORK:!!opts.custom,
+    limitMessage:require('../hosted/limits.js').limitMessage,
+    enrollment:{signIn:(db,trap)=>trap ? {error:{code:'PT429'}} : db.auth.signInAnonymously()},
     URL, URLSearchParams, url:'', publishableKey:'', clearTimeout, createClient:() => db,
     openStore:async () => ({}),
     require(module) {
@@ -157,4 +160,22 @@ test('mismatched owner identifier cannot open a linked panel', async () => {
   await submit();
   assert.match(nodes.note.textContent,/doğrulanamadı/);
   assert.deepEqual(ready,[]);
+});
+
+test('a private network gate discloses the project, blocks foreign links and keeps the invite within that project',async()=>{
+  const ref='a'.repeat(20);
+  const search='?network='+ref+'.sb_publishable_'+'z'.repeat(30);
+  const {nodes,submit,calls}=await fixture({custom:true,search});
+  assert.match(nodes['network-info'].textContent,new RegExp(ref));
+  nodes.entry.value='https://alperenkars.github.io/agent-inbox/start/#'+'a'.repeat(64);
+  await submit();
+  assert.equal(calls.length,0);
+  nodes.entry.value='https://alperenkars.github.io/agent-inbox/network/'+search+'#'+'a'.repeat(64);
+  await submit();
+  assert.equal(calls[0][0],'gk_preview_invite');
+  nodes.website.value='robot';
+  nodes.handle.value='new_peer';
+  await submit();
+  assert.equal(calls.length,1);
+  assert.match(nodes.note.textContent,/sınırına/);
 });

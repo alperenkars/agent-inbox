@@ -46,7 +46,7 @@ function fixture(options = {}) {
   nodes['make-invite'] = doc.createElement();
   const db = {async rpc(name) { rpc.push(name); return options.rpc?.() ?? {data: code}; }};
   mountAgentLink({db, profile: {handle: 'test_user'}, owner: options.owner ?? true,
-    dialog, slot: options.slot, packageUrl: options.packageUrl ?? packageUrl, initial: options.initial});
+    dialog, slot: options.slot, packageUrl: options.packageUrl ?? packageUrl, initial: options.initial, network: options.network});
   assert.equal(nodes['make-invite'].next, nodes['link-agent']);
   const click = id => nodes[id].onclick();
   const tick = ms => {
@@ -187,4 +187,25 @@ test('a denied loopback permission ends the attempt without issuing a code',asyn
   assert.equal(f.nodes['agent-copy'].disabled,false);
   assert.equal(f.rpc.length,0);
   assert.equal(f.timers.size,0);
+});
+
+test('private network prompts select only that network and reject a matching challenge from any other network',async()=>{
+  const ref='abcdefghijklmnopqrst';
+  const network={id:ref+'.sb_publishable_'+'z'.repeat(30)};
+  for (const slot of ['codex','claude']) {
+    const f=fixture({slot,network,ready:{networkRef:ref}});
+    await f.copy();
+    const prompt=f.clipboard[0];
+    assert(prompt.includes(' --network '+network.id+' '+(slot==='claude'?'monitor':'codex')+' --pair '));
+    if(slot==='claude')assert(prompt.includes('/connect/'+ref+'/claude/runner.cjs --network '+ref+' ack <UUID>'));
+    assert(!prompt.includes(code));
+    assert.deepEqual(f.rpc,['gk_new_device_code']);
+    for(const bad of [undefined,'z'.repeat(20)]) {
+      const mismatch=fixture({slot,network,ready:{networkRef:bad}});
+      await mismatch.copy();
+      assert.equal(mismatch.rpc.length,0);
+      mismatch.click('agent-close');
+    }
+  }
+  assert.throws(()=>fixture({network:{id:network.id+';bad'}}),/geçersiz/);
 });

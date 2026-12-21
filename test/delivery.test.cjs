@@ -85,6 +85,7 @@ test('Claude pages through pending events, skips invalid rows, deduplicates reco
     let onState, onInsert, removed;
     const {promise: ready, resolve} = Promise.withResolvers();
     const db = {
+      async rpc(name) {assert.equal(name, 'gk_connection');return {data:true};},
       channel() {return this;},
       on(_event, filter, callback) {
         assert.equal(filter.filter, 'recipient=eq.receiver');

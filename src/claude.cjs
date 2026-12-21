@@ -1,3 +1,4 @@
+const {connectInbox} = require('./connection.cjs');
 const path = require('node:path');
 const lockfile = require('proper-lockfile');
 const {pauseGate} = require('./pause.cjs');
@@ -53,20 +54,25 @@ async function watchClaude(db, userId, root, onConnection = () => {}, beforeEmit
   let stop;
   const stopped = new Promise(resolve => { stop = resolve; });
   for (const signal of ['SIGINT','SIGTERM']) process.once(signal, stop);
-  const channel = db.channel('claude-inbox-' + userId)
-    .on('postgres_changes', {event:'INSERT', schema:'public', table:'gk_events', filter:'recipient=eq.'+userId}, payload => {
-      if(blocked()) return;
-      const row=insertedEvent(payload,userId);
-      if(row) return emit(row);
+  const channel = connectInbox(db, 'claude-inbox-' + userId, [
+    [{event:'INSERT', filter:'recipient=eq.'+userId}, payload => {
+      if (blocked()) return;
+      const row = insertedEvent(payload,userId);
+      if (row) return emit(row);
       return reconcile();
-    })
-    .subscribe(state => {
-      if (stopping) return;
-      onConnection(state);
-      if (state === 'SUBSCRIBED') reconcile();
-    });
-  const timer = setInterval(reconcile, 15000);
-  try { await reconcile(); await stopped; }
+    }]
+  ], state => {
+    if (stopping) return;
+    onConnection(state);
+    if (state === 'SUBSCRIBED') reconcile();
+  });
+  let timer;
+  try {
+    await channel.ready;
+    timer = setInterval(reconcile, 15000);
+    await reconcile();
+    await stopped;
+  }
   finally {
     stopping = true;
     gate.close();
@@ -74,7 +80,7 @@ async function watchClaude(db, userId, root, onConnection = () => {}, beforeEmit
     clearInterval(timer);
     for (const signal of ['SIGINT','SIGTERM']) process.removeListener(signal, stop);
     await active;
-    try { await db.removeChannel(channel); }
+    try { await channel.close(); }
     finally { await unlock(); }
   }
 }

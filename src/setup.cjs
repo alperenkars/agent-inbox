@@ -3,9 +3,9 @@ const {spawn} = require('node:child_process');
 const {createInterface} = require('node:readline/promises');
 const base = 'https://alperenkars.github.io/agent-inbox/start/';
 
-function setupURL(agent, nonce) {
+function setupURL(agent, nonce, network) {
   if (!['codex','claude'].includes(agent) || !/^[a-f0-9]{32}$/.test(nonce)) throw Error('Invalid setup.');
-  return base+'?profile='+agent+'#setup='+nonce;
+  return (network?.ref?network.base+'&':base+'?')+'profile='+agent+'#setup='+nonce;
 }
 
 // Shell-free launch of a fixed URL. No invite, credential or device token in argv.

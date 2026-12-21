@@ -1,3 +1,4 @@
+const {connectInbox} = require('./connection.cjs');
 // A local chat client for an already enrolled profile. Only the agent's
 // receiver consumes pending events and writes gk_ack.
 const fs = require('node:fs');
@@ -84,7 +85,7 @@ async function openChatStore(root, {onChange = () => {}, createDb = createClient
   const sharing = path.join(root, 'share-presence-' + me);
   const enabled = () => !fs.existsSync(paused);
   const settings = () => ({enabled:enabled(), sharing:enabled() && fs.existsSync(sharing)});
-  let connected = false, closed = false, poll, beat, signature, checking = false;
+  let connected = false, closed = false, channel, poll, beat, signature, checking = false;
   let changes = Promise.resolve(), revision = 0, beating = false;
   const sync = () => { if (!closed) onChange({type:'sync'}); };
   function active() { if (closed) throw Error('Oturum kapandı.'); }
@@ -100,6 +101,7 @@ async function openChatStore(root, {onChange = () => {}, createDb = createClient
     if (typeof value !== 'boolean') throw Error('Geçersiz bağlantı seçimi.');
     if (!value) {
       if (enabled()) fs.writeFileSync(paused, 'off', {flag:'wx', mode:0o600});
+      void disconnect().catch(() => {});
       sync();
     }
     const request = ++revision;
@@ -114,7 +116,10 @@ async function openChatStore(root, {onChange = () => {}, createDb = createClient
           await setVisibility(db, root, me, 'on');
           if (request !== revision || closed) return settings();
           await data(db.rpc('gk_heartbeat'));
-          if (request === revision && !closed) fs.rmSync(paused, {force:true});
+          if (request === revision && !closed) {
+            await connect();
+            if (request === revision && !closed) fs.rmSync(paused, {force:true});
+          }
         } catch (error) {
           if (!prior.sharing) await setVisibility(db, root, me, 'off').catch(() => {});
           throw error;
@@ -223,7 +228,7 @@ async function openChatStore(root, {onChange = () => {}, createDb = createClient
     closed = true;
     clearInterval(poll);
     clearInterval(beat);
-    try { await db.removeAllChannels(); }
+    try { await disconnect(); await db.removeAllChannels(); }
     finally { await db.auth.stopAutoRefresh(); }
   }
 
@@ -249,22 +254,36 @@ async function openChatStore(root, {onChange = () => {}, createDb = createClient
     } finally { checking = false; }
   }
 
-  try {
-    const {session} = await data(db.auth.getSession());
-    if (session?.user?.id !== me) throw Error('Kayıtlı profil ile oturum eşleşmiyor.');
-    const channel = db.channel('chat-' + crypto.randomUUID());
+  async function disconnect() {
+    const prev = channel;
+    channel = null;
+    connected = false;
+    await prev?.close();
+  }
+  async function connect() {
+    if (channel) return channel.ready;
+    const filters = [];
     for (const column of ['sender', 'recipient']) {
       for (const event of ['INSERT','UPDATE']) {
-        channel.on('postgres_changes', {schema:'public', table:'gk_events', event,
-          filter:column + '=eq.' + me}, changed);
+        filters.push([{event, filter:column + '=eq.' + me}, changed]);
       }
     }
-    channel.subscribe(state => {
+    const current = channel = connectInbox(db, 'chat-' + crypto.randomUUID(), filters, state => {
       connected = state === 'SUBSCRIBED';
       if (closed || !enabled()) return;
       if (connected) void heartbeat();
       sync();
     });
+    try { await current.ready; }
+    catch (error) {
+      if (channel === current) channel = null;
+      throw error;
+    }
+  }
+  try {
+    const {session} = await data(db.auth.getSession());
+    if (session?.user?.id !== me) throw Error('Kayıtlı profil ile oturum eşleşmiyor.');
+    if (enabled()) await connect();
     beat = setInterval(heartbeat, 35000);
     beat.unref();
     poll = setInterval(checkDirectory, 30000);

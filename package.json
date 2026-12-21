@@ -1,12 +1,12 @@
 {
   "name": "@alperenkars/agent-inbox",
-  "version": "0.9.0-beta.1",
+  "version": "0.9.0-beta.2",
   "license": "MIT",
   "private": true,
   "description": "Codex ve Claude Code için kişisel arkadaş rehberi ve gelen kutusu.",
   "scripts": {
     "test": "node --test --test-concurrency=2 test/*.test.cjs",
-    "test:sql": "bash test/sql.sh backend/006_directory.sql test/directory.sql backend/007_devices.sql test/devices.sql backend/008_signup.sql test/signup.sql",
+    "test:sql": "bash test/sql.sh backend/006_directory.sql test/directory.sql backend/007_devices.sql test/devices.sql backend/008_signup.sql test/signup.sql backend/009_limits.sql test/limits.sql backend/010_connections.sql test/connections.sql backend/011_enrollment.sql test/enrollment.sql && bash test/self-host-postgres.sh",
     "test:codex": "node test/codex-local.cjs",
     "test:package": "node test/connector-package.cjs",
     "build:hosted": "node scripts/build-hosted.cjs",

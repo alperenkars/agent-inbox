@@ -1,6 +1,8 @@
 // The authenticated Supabase client belongs to the host. This store uses
 // only the profile's own RLS-scoped reads, RPCs and Realtime channel.
 import envelopeModule from '../src/envelope.cjs';
+import connections from '../src/connection.cjs';
+import {limitMessage} from './limits.js';
 
 const {uuid, envelope, validateBody} = envelopeModule;
 const fields = 'id,contact,sender,sender_handle,recipient,kind,body,link,created_at,delivered_at';
@@ -15,6 +17,7 @@ const issue = message => Object.assign(Error(message), {public:message});
 async function data(query) {
   const {data:result, error} = await query;
   if (!error) return result;
+  if (limitMessage(error)) throw issue(limitMessage(error));
   switch (error.message) {
     case 'Accepted friendship required': throw issue('Önce arkadaşlık davetini kabul edin.');
     case 'Recipient needs a text-capable client': throw issue('Bu kişi henüz metin alamıyor. Bir bağlantı gönderebilirsin.');
@@ -48,7 +51,7 @@ function displayName(value) {
   return name;
 }
 
-export async function openStore(db, {onChange = () => {}, storage, userId} = {}) {
+export async function openStore(db, {onChange = () => {}, storage, userId, namespace = ''} = {}) {
   const me = userId ?? (await data(db.auth.getSession())).session?.user?.id;
   if (!isId(me)) throw issue('Oturum açman gerekiyor.');
   const profile = await data(db.from('gk_profiles').select('id,handle').eq('id', me).single());
@@ -204,33 +207,50 @@ export async function openStore(db, {onChange = () => {}, storage, userId} = {})
     if (message) onChange({type:'message', message});
   }
 
-  function connect() {
-    if (channel || !enabled()) return;
-    const current = channel = db.channel('inbox-' + crypto.randomUUID());
+  // A reload replaces the same tab without waiting for its old WebSocket
+  // to close. Reclaim that tab's lease only on reload, not a duplicated tab.
+  function listenerId() {
+    const key = namespace + prefix + 'listener';
+    let id = crypto.randomUUID();
+    try {
+      const prev = globalThis.sessionStorage.getItem(key);
+      if (isId(prev) && globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type === 'reload')
+        id = prev;
+      globalThis.sessionStorage.setItem(key,id);
+    } catch {}
+    return id;
+  }
+  async function connect() {
+    if (!enabled()) return;
+    if (channel) return channel.ready;
+    const bindings = [];
     for (const column of ['sender','recipient']) {
       for (const event of ['INSERT','UPDATE']) {
-        current.on('postgres_changes', {schema:'public',table:'gk_events',event,filter:column + '=eq.' + me},
-          payload => { if (channel === current) changed(payload); });
+        bindings.push([{event, filter:column + '=eq.' + me}, changed]);
       }
     }
-    current.subscribe(state => {
+    const current = channel = connections.connectInbox(db, 'inbox-' + crypto.randomUUID(), bindings, state => {
       if (!enabled() || channel !== current) return;
       connected = state === 'SUBSCRIBED';
       if (connected) void heartbeat();
       sync();
-    });
+    }, listenerId());
+    try { await current.ready; }
+    catch (error) {
+      if (channel === current) channel = null;
+      throw error;
+    }
   }
   async function disconnect() {
     const old = channel;
     channel = null;
     connected = false;
-    if (old) await db.removeChannel(old);
+    if (old) await old.close();
   }
   function setMode(value) {
     mode = value;
     write(modeKey,value);
     if (!enabled()) void disconnect().catch(() => {});
-    else connect();
     sync();
   }
   async function online(value) {
@@ -247,7 +267,14 @@ export async function openStore(db, {onChange = () => {}, storage, userId} = {})
         try {
           await visibility(true);
           if (!closed && request === revision) await data(db.rpc('gk_heartbeat'));
-          if (!closed && request === revision) setMode('on');
+          if (!closed && request === revision) {
+            setMode('on');
+            try { await connect(); }
+            catch (error) {
+              if (!closed && request === revision) setMode('off');
+              throw error;
+            }
+          }
         } catch (error) {
           if (!closed && !settings().sharing) await visibility(false).catch(() => {});
           throw error;
@@ -260,12 +287,12 @@ export async function openStore(db, {onChange = () => {}, storage, userId} = {})
   }
 
   function changedStorage(event) {
-    if (closed || (event.key && !event.key.startsWith(prefix))) return;
-    if (!event.key || event.key === modeKey) {
+    if (closed || (event.key && !event.key.startsWith(namespace + prefix))) return;
+    if (!event.key || event.key === namespace + modeKey) {
       revision++;
       mode = read(modeKey);
       if (!enabled()) void disconnect().catch(() => {});
-      else connect();
+      else void connect().catch(() => sync());
     }
     sync();
   }
@@ -290,7 +317,8 @@ export async function openStore(db, {onChange = () => {}, storage, userId} = {})
     }
     await data(db.rpc('gk_enable_text'));
     active();
-    connect();
+    await connect();
+    active();
     timer = setInterval(heartbeat,35000);
     timer.unref?.();
     globalThis.addEventListener?.('storage',changedStorage);

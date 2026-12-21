@@ -1,9 +1,25 @@
-# Kendi ağını kurma
+# Ağ yöneticileri
 
-Dağıtılan sürüm ortak Supabase projesine bağlıdır. Ayrı projeler birbirleriyle mesajlaşmaz. Kendi kurulumunda aşağıdaki adımları tamamla.
+Yeni proje için [kurulum sihirbazını](SELF-HOST.md) kullan. Kişisel bir sunucu, bağımsız arayüz veya Supabase Edge Function zorunlu değil. Yeni ve boş bir Supabase projesi gerekir. Oturum açma işlemleri projeye özel korumalar kullanır.
 
-1. Ayrı Supabase projesinde anonim oturum açmayı etkinleştir. `backend/001_inbox.sql` ile `backend/007_devices.sql` arasındaki geçişleri sırayla birer kez çalıştır. Davetsiz kayıt istiyorsan ayrıca `backend/008_signup.sql` uygula ve `docs/config.json` içine `"publicSignup": true` ekle. Son 60 dakikada en çok 50 davetsiz profil açılabilir. Davetle gelen üyeler ayrı tutulur. Herkese açmadan önce kimlik kötüye kullanımına karşı limit, bot koruması ve harcama uyarılarını ayrıca ayarla.
-2. `docs/config.json` içine kendi proje URL'ni ve yayımlanabilir anahtarını yaz. Yönetici anahtarını istemciye koyma. Davetli ağda önce kendi hesabını tanımla. `node src/client.cjs identity kullanici_adi` ile oluşan cihazın UUID'sini doğrula. Yetkili yönetici olarak `gk_profiles` içine yalnız bu UUID ve kullanıcı adını ekle. Aynı cihazdan `node src/client.cjs invite-link` çalıştır.
-3. Bağımsız bir HTTPS alanı seç. `src/setup.cjs`, `src/pair-bridge.cjs`, `src/device.cjs`, `hosted/connect.js`, `hosted/agent-link.js`, `hosted/edge.js` ve `scripts/build-connector.cjs` içindeki alan adlarını, paket yollarını ve güvenilen kaynağı kendi kurulumuna göre güncelle. Tarayıcı oturumunu başka sitelerle paylaşmamak için ayrı bir alan kullan. Kaynak denetimini kaldırma.
-4. README'deki derleme ve doğrulama adımlarını izle. `node scripts/stage-release.cjs` çalıştır. GitHub Pages üzerinden `docs` dizinini yayımla. Cihazın kullanacağı komutun depo adını değiştir. Bu adımlar yalnız yeni `start/` dağıtımını hazırlar.
-5. İsteğe bağlı MCP paneli için `dist/hosted/index.html` dosyasını `inbox/` altında sun ve eşleşen `dist/hosted/index.ts` dosyasını Supabase Edge Function olarak dağıt. Panelin özeti sabitlendiği için ikisini birlikte güncelle. MCP yalnız oturum açılmamış görünümü sunar. Mesaj erişimini Supabase Auth ve satır izinleri denetler.
+## 008 sürümünden yükseltme
+
+Önce yeni paneli ve alıcıyı yayımla. Önceki panel ve alıcılar ilk kayıtta tek kullanımlık bilet alamaz. Açık paneli yenile, alıcıyı yeni paketle başlat. Mevcut oturumlar korunur.
+
+```sh
+node scripts/upgrade-008.cjs > upgrade.sql
+```
+
+Yalnız 001–008 geçişlerini tamamlamış Agent Inbox projesinde SQL Editor ile çalıştır. 009–011 tek işlemde uygulanır. Kurulum tamamlanınca `inbox_protection` alanında `ready` görünür. Boş projeye bu güncellemeyi uygulama.
+
+## Koruma kapsamı
+
+- Kotalar sunucuda her profilin tüm cihazları için ortaktır. Gönderimi aynı mesaj kimliğiyle tekrarlamak ikinci kez sayılmaz. Bağlantı kodu sınırı saatte 10, kayıtlı cihaz sınırı ana cihaz dahil 10.
+- Anonim Auth öncesi 90 saniyelik tek kullanımlık bilet gerekir. İstemci form tuzağını denetler. Sunucu bilet yaşını, tekrar kullanımı ve dakikada 30, saatte 300 bilet sınırını denetler. Bu hafif filtre otomatik kayıtları yavaşlatır. İnsan olduğunun kanıtı değildir. Supabase’in yerleşik CAPTCHA seçeneği bu sürümün başsız cihaz akışı ile uyumlu değildir.
+- Profil başına 3 etkin dinleme izni verilir. Her izin 90 saniye geçerlidir. İstemci 35 saniyede bir yeniler. Sunucu değişiklik akışında JWT oturumunu ve cihazı denetler. Geçmiş erişimi katılımcılara açıktır. Ham soketlerin açılması ve aynı oturumun farklı istemcilerde kullanımı için ağ geçidi gerekir.
+- Aylık olay sayısı davet, kabul, mesaj ve bağlantı kayıtlarını kapsar. Aktif izin sayısı, bu olay sayısı ve veritabanı boyutu yeni kayıt sırasında otomatik denetlenir. [Sağlayıcı ölçümleri](USAGE.md) ayrı çalışır. Ücretsiz planda kota dolarsa servis kısıtlanabilir.
+- Ağ yöneticisi SQL Editor üzerinden `select * from gk_private.limits;` ile değerleri görebilir. Planını kontrol ettikten sonra örneğin `update gk_private.limits set message_day=500 where singleton;` çalıştırabilir. İstemciye hiçbir zaman yönetici anahtarı verme.
+
+## İsteğe bağlı MCP
+
+MCP paneli ayrı dağıtılır. `npm run build:hosted` sonrası `dist/hosted/index.html` ve ona ait özeti kullanan `dist/hosted/index.ts` birlikte yayımlanmalıdır. Ortak panelin kurulum akışı `start/`, özel ağlarınki `network/` yolundadır.

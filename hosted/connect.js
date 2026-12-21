@@ -1,9 +1,13 @@
 import {createClient} from '@supabase/supabase-js';
 import {openStore} from './store.js';
 import {url,publishableKey} from '../docs/config.json';
+import {panelNetwork} from './network.js';
+import enrollment from '../src/enrollment.cjs';
+import {limitMessage} from './limits.js';
 
 const home='https://alperenkars.github.io/agent-inbox/';
-const short=INBOX_START?'https://alperenkars.github.io/agent-inbox/start/':'https://alperenkars.github.io/agent-inbox/inbox/';
+const network=panelNetwork(location,{url,publishableKey},typeof INBOX_NETWORK!=='undefined' && INBOX_NETWORK);
+const short=INBOX_START?network.base:home+'inbox/';
 const $=id=>document.getElementById(id);
 const valid=code=>/^[a-f0-9]{64}$/.test(code);
 const nameOk=handle=>/^[a-z][a-z0-9_]{1,23}$/.test(handle);
@@ -15,12 +19,27 @@ if (embedded && location.hostname==='alperenkars.github.io') {
 }
 const inMemory=new Map();
 const fallback={getItem:key=>inMemory.get(key)??null,setItem:(key,v)=>inMemory.set(key,v),removeItem:key=>inMemory.delete(key)};
-const storage=(()=>{try {const s=window.localStorage;s.getItem('agent-inbox');return s;} catch {return fallback;}})();
-const db=createClient(url,publishableKey,{auth:{storage,storageKey:'agent-inbox-v1-'+slot,
+const storage=(()=>{try {
+  const s=window.localStorage;
+  s.getItem('agent-inbox');
+  return s;
+} catch {return fallback;}})();
+const namespace=network.ref?'agent-inbox-network-'+network.ref+'-':'';
+const scoped=namespace?{
+  getItem:key=>storage.getItem(namespace+key),
+  setItem:(key,value)=>storage.setItem(namespace+key,value),
+  removeItem:key=>storage.removeItem(namespace+key)
+}:storage;
+// The SDK also uses storageKey as its BroadcastChannel name.
+const db=createClient(network.url,network.publishableKey,{auth:{storage,storageKey:namespace+'agent-inbox-v1-'+slot,
   persistSession:true,detectSessionInUrl:false,autoRefreshToken:true}});
 const fail=message=>Object.assign(Error(message),{public:message});
 const note=text=>{$('note').textContent=text;};
 const form=$('enroll'), entry=$('entry'), handle=$('handle'), join=$('join');
+if(network.ref) {
+  $('network-info').hidden=false;
+  $('network-info').textContent='Özel ağ · '+network.ref+' · Ağ sahibi mesajları okuyabilir.';
+}
 let invite, profile, store, receive, ready, expectedUser, pending=false, expiry;
 const initial=location.hash.slice(1);
 if (location.hash) {
@@ -46,7 +65,10 @@ if(embedded) {
 async function session(create=false) {
   let {data,error}=await db.auth.getSession();
   if(error) throw fail('Oturum doğrulanamadı.');
-  if(!data.session && create) ({data,error}=await db.auth.signInAnonymously());
+  if(!data.session && create) {
+    ({data,error}=await enrollment.signIn(db,$('website')?.value));
+    if(error && limitMessage(error)) throw fail(limitMessage(error));
+  }
   if(error || (!data.session && create)) throw fail('Oturum açılamadı. Tekrar dene.');
   expectedUser=data.session?.user.id;
   return expectedUser;
@@ -61,14 +83,14 @@ async function identify() {
 async function enter(target) {
   profile=await identify();
   if(!profile) throw fail('Hesap bağlantısı bulunamadı.');
-  if(!store) store=await openStore(db,{storage,userId:profile.id,onChange:receive});
+  if(!store) store=await openStore(db,{storage:scoped,userId:profile.id,onChange:receive,namespace});
   form.hidden=true;
   entry.value=handle.value='';
   invite=null;
   await ready(target);
   if(INBOX_START) {
     const {mountAgentLink}=require('./agent-link.js');
-    mountAgentLink({db,profile,owner:profile.id===expectedUser,slot,dialog,packageUrl:INBOX_START,initial});
+    mountAgentLink({db,profile,owner:profile.id===expectedUser,slot,dialog,packageUrl:INBOX_START,initial,network});
   }
 }
 function enroll(text='') {
@@ -87,7 +109,8 @@ function enroll(text='') {
 function inviteCode(raw) {
   try {
     const parsed=new URL(raw);
-    if((INBOX_START ? [home,short,home+'inbox/'] : [home,short]).includes(parsed.href.split('#')[0]) && valid(parsed.hash.slice(1))) return parsed.hash.slice(1);
+    const allowed=network.ref?[short]:INBOX_START?[home,short,home+'inbox/']:[home,short];
+    if(allowed.includes(parsed.href.split('#')[0]) && valid(parsed.hash.slice(1))) return parsed.hash.slice(1);
   } catch {}
   return null;
 }
@@ -114,7 +137,7 @@ async function submit() {
     if(!nameOk(name)) throw fail('2–24 karakter kullan. Harfle başla, a–z, 0–9 ve _ geçerli.');
     await session(true);
     const {error}=await db.rpc('gk_claim_invite',{p_token:invite.code,p_handle:name});
-    if(error) throw fail(error.code==='23505'?'Bu kullanıcı adı alınmış.':'Davet kabul edilemedi.');
+    if(error) throw fail(limitMessage(error) || (error.code==='23505'?'Bu kullanıcı adı alınmış.':'Davet kabul edilemedi.'));
     return enter(invite.from);
   }
   const raw=entry.value.trim();
@@ -123,7 +146,7 @@ async function submit() {
   if(profile || !valid(raw)) throw fail('Geçerli bir davet bağlantısı gir.');
   await session(true);
   const {error}=await db.rpc('gk_link_device',{p_code:raw});
-  if(error) throw fail('Cihaz kodu geçersiz veya süresi dolmuş.');
+  if(error) throw fail(limitMessage(error) || 'Cihaz kodu geçersiz veya süresi dolmuş.');
   entry.value='';
   return enter();
 }
@@ -151,7 +174,7 @@ dialog.onclose=clearShare;
 $('dismiss-sharing').onclick=()=>dialog.close();
 $('add-peer').onclick=()=>{
   clearShare();
-  $('account-name').textContent='@'+profile.handle;
+  $('account-name').textContent='@'+profile.handle+(network.ref?' · '+network.ref:'');
   $('make-device').hidden=$('revoke').hidden=profile.id!==expectedUser;
   dialog.showModal();
 };
@@ -163,6 +186,7 @@ async function generate(device) {
   buttons.forEach(b=>b.disabled=true);
   try {
     const {data,error}=await db.rpc(device?'gk_new_device_code':'gk_make_invite');
+    if(error && limitMessage(error)) {msg.textContent=limitMessage(error);return;}
     if(error || !valid(data)) throw Error();
     if(!dialog.open) return;
     $('share-value').value=device?data:short+'#'+data;
@@ -214,7 +238,7 @@ const request=async(action,{contact,text,id,name,enabled,before,beforeId})=>{
     default: throw Error('Unknown operation');
   }
 };
-window.agentInboxDirect={storage,request,connect(onChange,onReady) {
+window.agentInboxDirect={storage:scoped,namespace,request,connect(onChange,onReady) {
   receive=event=>{if(store && form.hidden) onChange(event);};
   ready=onReady;
   guarded(async()=>{

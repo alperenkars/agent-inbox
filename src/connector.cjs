@@ -9,15 +9,16 @@ const {spawn} = require('node:child_process');
 const {setTimeout:sleep} = require('node:timers/promises');
 const {createClient} = require('@supabase/supabase-js');
 const lockfile = require('proper-lockfile');
-const {url,publishableKey} = require('../docs/config.json');
+const {configureNetwork,installSQL} = require('./self-host.cjs');
 const {linkDevice,verifyDevice} = require('./link-device.cjs');
 const {waitForPanel} = require('./pair-bridge.cjs');
 const {codex,createCodexReceiver} = require('./codex.cjs');
 const {checkClaude,receiveClaude} = require('./claude-print.cjs');
 const {watchClaude} = require('./claude.cjs');
+const {connectInbox} = require('./connection.cjs');
 const {deliverPending} = require('./pending.cjs');
 const {uuid} = require('./envelope.cjs');
-const {base,setupURL,selectAgent,show} = require('./setup.cjs');
+const {setupURL,selectAgent,show} = require('./setup.cjs');
 
 function fail(text) { throw Object.assign(new Error(text),{public:true}); }
 function mkdir(dir) {
@@ -35,15 +36,16 @@ function read(file) {
   try {return fs.readFileSync(file,'utf8');}
   catch(e){if(e.code!=='ENOENT')throw e;return null;}
 }
-function profileDir(agent) {
+function profileDir(agent,network) {
   if(!['claude','codex'].includes(agent))fail('Ajan olarak codex ya da claude seç.');
   const parent=path.join(os.homedir(),'.agent-inbox');
   const base=path.join(parent,'connect');
-  const root=path.join(base,agent);
-  for(const dir of [parent,base,root])mkdir(dir);
+  const dir=network.ref ? path.join(base,network.ref) : base;
+  const root=path.join(dir,agent);
+  for(const target of new Set([parent,base,dir,root]))mkdir(target);
   return root;
 }
-function client(root) {
+function client(root,{url,publishableKey}) {
   const pathFor=k=>path.join(root,'auth-'+createHash('sha256').update(k).digest('hex'));
   const storage={
     getItem:k=>read(pathFor(k)),setItem:(k,v)=>write(pathFor(k),v),
@@ -87,7 +89,7 @@ async function inputCode() {
     });
   } finally {input.setRawMode(raw);input.pause();}
 }
-async function enroll(db,root,agent,args) {
+async function enroll(db,root,agent,args,network) {
   const file=path.join(root,'profile.json');
   const cached=read(file);
   if(cached) {
@@ -101,14 +103,14 @@ async function enroll(db,root,agent,args) {
     return cfg;
   };
   if(args[0]==='--pair') {
-    return waitForPanel(agent,args[1],accept,{onListening:()=>console.error('Agent Inbox panelinden onay bekleniyor.')});
+    return waitForPanel(agent,args[1],accept,{networkRef:network.ref,onListening:()=>console.error('Agent Inbox panelinden onay bekleniyor.')});
   }
   if(!args.length || args[0]==='--no-open') {
     const nonce=randomUUID().replaceAll('-','');
     try {
-      return await waitForPanel(agent,nonce,accept,{onListening:()=>{
+      return await waitForPanel(agent,nonce,accept,{networkRef:network.ref,onListening:()=>{
         console.error('Bu cihazda hesabını aç ve bağlantıyı 5 dakika içinde onayla.');
-        show(setupURL(agent,nonce),args[0]==='--no-open');
+        show(setupURL(agent,nonce,network),args[0]==='--no-open');
       }});
     } catch(error) {
       fail(error.code==='EADDRINUSE'?'Başka bir eşleme açık. Önce onu tamamla.':
@@ -123,7 +125,7 @@ async function enroll(db,root,agent,args) {
 }
 function state(root) {
   const last=JSON.parse(read(path.join(root,'state.json')));
-  const active=Boolean(last && Date.now()-last.time<15000 && last.state!=='STOPPED');
+  const active=Boolean(last && Date.now()-last.time<15000 && !['STOPPED','INBOX_FULL'].includes(last.state));
   return {active,connected:active&&last.state==='SUBSCRIBED',mode:active?last.mode:null};
 }
 async function ack(db,root,cfg,id) {
@@ -172,18 +174,20 @@ async function automatic(db,root,cfg,agent,signal,changed) {
       }while(again&&!stop());
     })().catch(()=>console.error('Yeniden bağlanılıyor.')).finally(()=>{running=null;});
   }
-  const sub=db.channel('device-'+cfg.deviceId)
-    .on('postgres_changes',{event:'INSERT',schema:'public',table:'gk_events',filter:'recipient=eq.'+cfg.id},drain)
-    .subscribe(s=>{changed(s);if(s==='SUBSCRIBED')drain();});
-  const timer=setInterval(drain,30000);
-  drain();
-  try {if(!signal.aborted)await new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));}
-  finally {
+  const sub=connectInbox(db,'device-'+cfg.deviceId,[
+    [{event:'INSERT',filter:'recipient=eq.'+cfg.id},drain]
+  ],s=>{changed(s);if(s==='SUBSCRIBED')drain();});
+  let timer;
+  try {
+    await sub.ready;
+    timer=setInterval(drain,30000);
+    drain();
+    if(!signal.aborted)await new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
+  } finally {
     closed=true;
     clearInterval(timer);
-    await running;
-    await receiver?.close();
-    await db.removeChannel(sub);
+    try {await sub.close();}
+    finally {await running;await receiver?.close();}
   }
 }
 async function listen(db,root,cfg,agent,monitor) {
@@ -222,9 +226,15 @@ async function listen(db,root,cfg,agent,monitor) {
         write(path.join(root,'pending-'+row.id),JSON.stringify({owner:cfg.id,time:Date.now()}));
       });
     } else await automatic(db,root,cfg,agent,controller.signal,changed);
+  } catch (error) {
+    if (error.code === 'INBOX_FULL') {
+      status = 'INBOX_FULL';
+      fail(error.message);
+    }
+    throw error;
   } finally {
     clearInterval(heartbeat);clearInterval(check);
-    changed('STOPPED');
+    changed(status==='INBOX_FULL'?status:'STOPPED');
     if(!monitor)for(const s of ['SIGTERM','SIGINT'])process.removeListener(s,cancel);
     await unlock();
   }
@@ -239,7 +249,7 @@ function install(root) {
   if(path.resolve(license)!==path.join(root,'THIRD-PARTY.txt'))write(path.join(root,'THIRD-PARTY.txt'),fs.readFileSync(license));
   return runner;
 }
-async function launch(root,agent,runner) {
+async function launch(root,agent,runner,network) {
   const log=fs.openSync(path.join(root,'receiver.log'),'a',0o600);
   const env={};
   for(const k of ['PATH','HOME','TMPDIR','TEMP','TMP','USER','LANG','USERPROFILE','SystemRoot','APPDATA',
@@ -247,7 +257,7 @@ async function launch(root,agent,runner) {
     if(process.env[k])env[k]=process.env[k];
   }
   env.PATH=(env.PATH||'').split(path.delimiter).filter(p=>path.isAbsolute(p)&&!p.split(path.sep).includes('node_modules')).join(path.delimiter);
-  const child=spawn(process.execPath,[runner,'worker',agent],{cwd:root,detached:true,windowsHide:true,
+  const child=spawn(process.execPath,[runner,...network.prefix,'worker',agent],{cwd:root,detached:true,windowsHide:true,
     stdio:['ignore',log,log],env});
   fs.closeSync(log);
   child.unref();
@@ -256,18 +266,26 @@ async function launch(root,agent,runner) {
     if(state(root).connected)return;
     if(child.exitCode!==null || child.signalCode!==null)break;
   }
+  if(JSON.parse(read(path.join(root,'state.json')))?.state==='INBOX_FULL')
+    fail('Canlı bağlantı sınırı doldu. Bir paneli veya dinleyiciyi kapatıp tekrar dene.');
   fail('Canlı bağlantı doğrulanamadı. Durumu status ile kontrol et.');
 }
-const usage='agent-inbox [codex | desktop | claude | monitor] [--no-open] · status | stop | disconnect <codex|claude>';
+const usage='agent-inbox [--network <ref>] [codex | desktop | claude | monitor] [--no-open] · status | stop | disconnect <codex|claude> · self-host [--sql]';
 async function main(argv) {
   if(['help','-h','--help'].includes(argv[0]))return console.log(usage);
   if(['-v','--version'].includes(argv[0]))return console.log(require('../package.json').version);
   if(Number(process.versions.node.split('.')[0])<22||typeof WebSocket!=='function')fail('Node.js 22.4 veya üstü gerekli.');
-  if(!argv.length)argv=[await selectAgent()];
+  if(argv.length===2 && argv[0]==='self-host' && argv[1]==='--sql')
+    return new Promise((resolve,reject)=>process.stdout.write(installSQL()+'\n',err=>err?reject(err):resolve()));
+  const configured=await configureNetwork(argv,{mkdir,write,read});
+  const {network}=configured;
+  argv=configured.argv;
+  if(!argv.length||argv[0]==='--no-open')argv=[await selectAgent(),...argv];
   const [cmd,...args]=argv;
   if((cmd==='desktop'||cmd==='panel') && (!args.length || args.length===1&&args[0]==='--no-open')) {
     console.error(cmd==='desktop'?'Kurulum isteğini Claude Desktop’ın Code sekmesinde yeni bir sohbete yapıştır.':'Panelde ajanını seç ve kurulum isteğini kendi sohbetine yapıştır.');
-    return show(base+(cmd==='desktop'?'?profile=claude#desktop':'#choose'),args[0]==='--no-open');
+    const sep=network.ref?'&':'?';
+    return show(network.base+(cmd==='desktop'?sep+'profile=claude#desktop':'#choose'),args[0]==='--no-open');
   }
   const control=['status','stop','worker','disconnect'].includes(cmd);
   if(!control&&!['codex','claude','monitor','ack'].includes(cmd))fail(usage);
@@ -275,12 +293,12 @@ async function main(argv) {
   if(!control&&cmd!=='ack'&&args.length&&!(args.length===1&&['--stdin','--no-open','--code'].includes(args[0]))&&
       !(args.length===2&&args[0]==='--pair'&&/^[a-f0-9]{32}$/.test(args[1])))fail(usage);
   const agent=control?args[0]:cmd==='codex'?'codex':'claude';
-  const root=profileDir(agent);
+  const root=profileDir(agent,network);
   const cfgFile=path.join(root,'profile.json');
   const stop=path.join(root,'stop');
   if(cmd==='status')return console.log(JSON.stringify({agent,paired:fs.existsSync(cfgFile),...state(root)}));
   if(cmd==='stop') {write(stop,'stop');return console.log('Durdurma istendi.');}
-  const db=client(root);
+  const db=client(root,network);
   let unlock;
   try {
     if(['ack','worker'].includes(cmd)){
@@ -301,7 +319,7 @@ async function main(argv) {
       return console.log('Bu kurulumun oturumu kapandı.');
     }
     if(cmd==='claude'&&!await checkClaude())fail('Claude Code CLI oturumu açık değil. Claude Desktop içinde Monitor seçeneğini kullan.');
-    const cfg=await enroll(db,root,agent,args);
+    const cfg=await enroll(db,root,agent,args,network);
     const runner=install(root);
     fs.rmSync(stop,{force:true});
     const {error}=await db.rpc('gk_enable_text');
@@ -312,7 +330,7 @@ async function main(argv) {
     }
     const thread=agent==='codex'?await codex(root,'init'):null;
     await db.auth.stopAutoRefresh();
-    await launch(root,agent,runner);
+    await launch(root,agent,runner,network);
     console.log('Agent Inbox bağlı.'+(thread?' codex://threads/'+thread:''));
   } finally {
     await unlock?.();

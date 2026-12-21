@@ -21,7 +21,7 @@ async function request(run, message) {
 async function authId(db, create = false) {
   let data = await request(() => db.auth.getSession(), sessionError);
   if (create && data?.session === null) {
-    data = await request(() => db.auth.signInAnonymously(), sessionError);
+    data = await request(() => require('./enrollment.cjs').signIn(db), sessionError);
   }
   const id = data?.session?.user?.id;
   if (!isId(id)) throw Error(sessionError);

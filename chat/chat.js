@@ -776,10 +776,18 @@ async function start(key){
   await sync(true);
   if(version===generation && me) listen(version);
 }
-window.addEventListener('storage',e=>{if(e.key?.startsWith('seen:')) contacts();});
+window.addEventListener('storage',e=>{if(e.key?.startsWith((direct?.namespace||'')+'seen:')) contacts();});
 window.addEventListener('focus',()=>{markSeen();if(me && token && !streaming) sync();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden && token && me) {markSeen();sync();}});
-setInterval(()=>{if(!document.hidden && me && token) sync();},30000);
+// Realtime carries individual changes. Refresh full snapshots less often
+// while connected, but retain the short recovery interval on a lost stream.
+let quietTicks=0;
+setInterval(()=>{
+  if(document.hidden || !me || !token || !enabled) return;
+  if(direct && connected && streaming && ++quietTicks<4) return;
+  quietTicks=0;
+  sync();
+},30000);
 if (direct) {
   direct.connect(event=>{ if(me) acceptEvent(event); }, async target=>{
     if (target) params.set('to',target);

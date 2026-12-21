@@ -44,6 +44,11 @@ function fixture(t) {
       }
     },
     async rpc(name,params) {
+      if (name === 'gk_connection') {
+        state.leaseCalls ??= [];
+        state.leaseCalls.push(params);
+        return state.lease?.(params) || {data:true};
+      }
       calls.push({name,params});
       if (name === 'gk_directory') return {data:state.peers};
       if (name === 'gk_enable_text') return state.enable || {data:null};
@@ -257,4 +262,61 @@ test('a late enable response cannot undo a subsequent pause', async t => {
   assert.equal((await second).enabled,false);
   assert.deepEqual(f.calls.slice(-2).map(c => c.params.p_enabled),[true,false]);
   assert.equal(f.channels.length,1);
+});
+
+test('a full listener budget refuses the panel before opening a socket', async t => {
+  const f = fixture(t);
+  f.state.lease = () => ({data:false});
+  await assert.rejects(f.open(), {code:'INBOX_FULL'});
+  assert.equal(f.channels.length,0);
+  assert.equal(f.state.leaseCalls.length,1);
+});
+
+test('scoped storage signals release only the matching network listener', async t => {
+  const f = fixture(t);
+  let onStorage;
+  const saved = Object.getOwnPropertyDescriptor(globalThis,'addEventListener');
+  Object.defineProperty(globalThis,'addEventListener',{configurable:true, value(name,callback) {
+    if (name === 'storage') onStorage = callback;
+  }});
+  t.after(() => {
+    if (saved) Object.defineProperty(globalThis,'addEventListener',saved);
+    else delete globalThis.addEventListener;
+  });
+  const namespace = 'private-one-';
+  const store = await f.open({namespace});
+  const key = 'agent-inbox:' + f.me + ':mode';
+  f.storage.set(key,'off');
+  onStorage({key:'private-two-' + key});
+  assert.equal((await store.snapshot()).enabled,true);
+  onStorage({key:namespace + key});
+  assert.equal((await store.snapshot()).enabled,false);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(f.state.removed,1);
+  assert.deepEqual(f.state.leaseCalls.map(p=>p.p_release),[false,true]);
+});
+
+test('reload reuses this network and tab lease, fresh navigation allocates another slot', async t => {
+  const f = fixture(t);
+  const backing = new Map(), namespace = 'private-one-';
+  const key = namespace + 'agent-inbox:' + f.me + ':listener';
+  const prev = randomUUID();
+  backing.set(key,prev);
+  const saved = Object.getOwnPropertyDescriptor(globalThis,'sessionStorage');
+  Object.defineProperty(globalThis,'sessionStorage',{configurable:true, value:{
+    getItem:k => backing.get(k), setItem:(k,v) => backing.set(k,v)
+  }});
+  t.after(() => {
+    if (saved) Object.defineProperty(globalThis,'sessionStorage',saved);
+    else delete globalThis.sessionStorage;
+  });
+  let type = 'reload';
+  t.mock.method(globalThis.performance,'getEntriesByType',() => [{type}]);
+  const reload = await f.open({namespace});
+  assert.equal(f.state.leaseCalls[0].p_id,prev);
+  await reload.close();
+  type = 'navigate';
+  await f.open({namespace});
+  assert.notEqual(f.state.leaseCalls.at(-1).p_id,prev);
+  assert.equal(f.state.leaseCalls.at(-1).p_id,backing.get(key));
 });

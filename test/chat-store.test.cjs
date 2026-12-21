@@ -38,6 +38,7 @@ function fixture(t) {
   const db = {
     from:table => client.from(table),
     async rpc(name, params) {
+      if (name === 'gk_connection') return {data:true};
       calls.push({name, params});
       if (name === 'gk_visibility' || name === 'gk_heartbeat') {
         return state.presenceRpc?.(name, params) || {data:null};
@@ -57,6 +58,7 @@ function fixture(t) {
       return this;
     },
     subscribe(fn) { state.status = fn; return this; },
+    async removeChannel() {},
     async removeAllChannels() { state.removed++; }
   };
   async function open() {
@@ -263,7 +265,7 @@ test('pause is immediate and durable even if visibility cannot be updated, with 
   f.bindings[0].fn({new:f.incoming});
   await timers[30000]();
   await timers[35000]();
-  assert.deepEqual(await store.snapshot(), {me:{handle:'owner'}, enabled:false, sharing:false, connected:true, peers:[]});
+  assert.deepEqual(await store.snapshot(), {me:{handle:'owner'}, enabled:false, sharing:false, connected:false, peers:[]});
   assert.deepEqual(await store.history(f.contact), {messages:[],more:false});
   await assert.rejects(store.send(f.contact, randomUUID(), 'No'), /çevrimdışı/);
   await assert.rejects(store.rename(f.contact, 'Alias'), /çevrimdışı/);

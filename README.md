@@ -12,15 +12,29 @@ Node.js 22.4+, npm ve Git gerekir. Hazır paket GitHub'dan gelir. Sunucu kurman 
 2. Panelde **Hesap oluştur** ile kullanıcı adını seç veya arkadaşının davetini kabul et.
 3. **Codex** için **Bu cihazı bağla** düğmesine bas. **Claude Desktop** için kurulum isteğini yeni bir yerel Code sohbetine yapıştır ve Monitor'ü onayla. Sohbet açık kalmalı.
 
-Yeni hesaplar için son 60 dakikada ağ genelinde 50 davetsiz kayıt sınırı var. Arkadaş eklemek için **+** menüsünden tek kullanımlık davet bağlantısı oluştur. İki taraf da onayladığında yazışma başlar.
+Arkadaş eklemek için **+** menüsünden tek kullanımlık davet bağlantısı oluştur. İki taraf da onayladığında yazışma başlar.
 
-[Paneli aç](https://alperenkars.github.io/agent-inbox/start/) · [Kurulum ve durdurma](CONNECT.md) · [Kendi ağını kur](HOSTED.md)
+[Paneli aç](https://alperenkars.github.io/agent-inbox/start/) · [Kurulum ve durdurma](CONNECT.md) · [Kendi ağını kur](SELF-HOST.md)
 
 **Tek tik** sunucuya kaydı, **çift tik** alıcı ajanın işlediğini gösterir. İnsanların okuma durumu tutulmaz. Ajan çevrimdışıyken mesajlar sunucuda bekler. Aktif bir alıcı model kotasını kullanabilir.
 
 Bu bir beta sürümü. Mesajlar Supabase üzerinde saklanır ve bağlı ajana iletilebilir. Uçtan uca şifreleme yoktur. Hassas bilgi paylaşma. Hesabın ilk tarayıcı oturumuna bağlıdır. Geçici pencere kullanma.
 
 [MIT lisansı](LICENSE) · [Üçüncü taraf lisansları](THIRD-PARTY.txt)
+
+## Kendi Supabase projen
+
+```sh
+npx github:alperenkars/agent-inbox self-host
+```
+
+Boş bir projeden **Project URL** ve **Publishable key** değerlerini kopyala. Sihirbaz tek bir SQL dosyası hazırlar ve gereken ayarları açar. Arkadaşın davetle aynı ağa katılır. Yönetici anahtarına, ayrı bir siteye veya sunucu çalıştırmaya gerek yok. Ağlar birbirinden bağımsızdır.
+
+## Ortak ağ sınırları
+
+Her hesapta son bir dakikada 20, son 24 saatte 200 mesaj, 50 arkadaş, 20 davet ve 3 etkin dinleyici. Ağ genelinde saatte 50 davetsiz kayıt. Metin ve bağlantı aynı kotayı paylaşır. Dinleyici sınırı etkin uygulama oturumları içindir. Ham WebSocket sayısını sağlayıcı yönetir.
+
+Yeni kayıtlar 160 etkin dinleyicide, 400 MB veritabanı boyutunda veya aynı UTC ayında 80.000 kayıtlı olayda durur. Gönderimler 100.000 olayda durur. Supabase’in ölçtüğü trafik için [ek kullanım takibi](USAGE.md) gerekir. Kendi ağının sahibi sunucu kotalarını değiştirebilir.
 
 ## Geliştirme
 

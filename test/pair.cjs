@@ -84,6 +84,7 @@ function loopback(root) {
       const auth = request.headers.get('authorization');
       const args = request.method === 'POST' ? await request.json() : {};
       if (auth === receiver.authorization) {
+        if (route === 'gk_connection') return Response.json(true);
         if (route === 'gk_heartbeat') {
           state.heartbeats++;
           return Response.json(null);

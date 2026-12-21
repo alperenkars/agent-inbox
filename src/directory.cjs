@@ -1,3 +1,4 @@
+const {connectInbox} = require('./connection.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -38,18 +39,19 @@ async function loadDirectory(db) {
 // capabilities or changing presence. The test subscription never sends ACKs.
 async function doctor(db, userId) {
   const {peers, legacy} = await loadDirectory(db);
-  const channel = db.channel('inbox-test-' + crypto.randomUUID())
-    .on('postgres_changes', {event:'INSERT', schema:'public', table:'gk_events', filter:'recipient=eq.'+userId}, () => {});
-  let timer;
+  let timer, signal;
+  const check = new Promise(resolve => { signal=resolve; });
+  const channel = connectInbox(db, 'inbox-test-' + crypto.randomUUID(), [
+    [{event:'INSERT', filter:'recipient=eq.'+userId}, () => {}]
+  ], signal);
   try {
-    const realtime = await new Promise(resolve => {
-      timer = setTimeout(() => resolve('TIMED_OUT'), 12000);
-      channel.subscribe(state => resolve(state));
-    });
+    await channel.ready;
+    timer = setTimeout(() => signal('TIMED_OUT'), 12000);
+    const realtime = await check;
     return {directory:legacy ? 'legacy' : 'available', accepted:peers.filter(p=>p.relationship==='accepted').length, realtime};
   } finally {
     clearTimeout(timer);
-    await db.removeChannel(channel);
+    await channel.close();
   }
 }
 

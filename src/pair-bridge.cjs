@@ -36,9 +36,10 @@ async function bodyOf(req) {
 // The panel must match the challenge *before* sending the device code. The
 // browser origin check limits other websites, not other local processes.
 async function waitForPanel(agent, challenge, accept, {
-  timeoutMs = lifetime, port = 43189, signal, onListening
+  timeoutMs = lifetime, port = 43189, signal, onListening, networkRef=''
 } = {}) {
   if (!['codex','claude'].includes(agent) || !validChallenge(challenge) ||
+      (networkRef!=='' && !require('./network.cjs').validRef(networkRef)) ||
       typeof accept !== 'function' || !Number.isInteger(port) || port < 0 || port > 65535 ||
       !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > lifetime) {
     throw Error('Geçersiz bağlantı ayarı.');
@@ -96,7 +97,7 @@ async function waitForPanel(agent, challenge, accept, {
         return reply(res,204);
       }
       if (req.method !== method) return reply(res,405);
-      if (method === 'GET') return reply(res,200,{agent,challenge});
+      if (method === 'GET') return reply(res,200,{agent,challenge,...(networkRef?{networkRef}:{})});
       if (headers['content-encoding'] || req.headersDistinct['content-type']?.length !== 1 ||
           !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(headers['content-type'])) {
         return reply(res,415);

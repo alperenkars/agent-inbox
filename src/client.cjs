@@ -1,3 +1,4 @@
+const {connectInbox} = require('./connection.cjs');
 const { createClient } = require('@supabase/supabase-js');
 const lockfile = require('proper-lockfile');
 const fs = require('node:fs');
@@ -78,8 +79,8 @@ async function watch(db,me,onConnection){
     })().catch(e=>console.error('Sync:',e.message)).finally(()=>{running=null;});
     return running;
   }
-  const sub=db.channel('inbox-'+me)
-    .on('postgres_changes',{event:'INSERT',schema:'public',table:'gk_events',filter:'recipient=eq.'+me},payload=>{
+  const sub=connectInbox(db,'inbox-'+me,[
+    [{event:'INSERT',filter:'recipient=eq.'+me},payload=>{
       if(blocked())return;
       const id=payload.new?.id;
       if(acknowledged.has(id))return;
@@ -89,14 +90,21 @@ async function watch(db,me,onConnection){
         console.log('REALTIME_INSERT',id);
       }
       drain('event-reconcile',insertedEvent(payload,me));
-    })
-    .subscribe((s)=>{connection=s;onConnection(s);heartbeat();console.log('Realtime:',s);if(s==='SUBSCRIBED')drain('reconnect');});
-  // Catch missed notifications on reconnect or publication misconfiguration.
-  const timer=setInterval(()=>drain('reconcile'),30000);
-  await drain('startup');
-  await stopped;clearInterval(beat);connection='STOPPED';heartbeat();
-  closing=true;gate.close();clearInterval(timer);if(running)await running;
-  try { await receiver.close();await db.removeChannel(sub); } finally {await release();}
+    }]
+  ],s=>{connection=s;onConnection(s);heartbeat();console.log('Realtime:',s);if(s==='SUBSCRIBED')drain('reconnect');});
+  let timer;
+  try {
+    await sub.ready;
+    // Catch missed notifications on reconnect or publication misconfiguration.
+    timer=setInterval(()=>drain('reconcile'),30000);
+    await drain('startup');
+    await stopped;
+  } finally {
+    clearInterval(beat);connection='STOPPED';heartbeat();
+    closing=true;gate.close();clearInterval(timer);
+    try {await sub.close();if(running)await running;await receiver.close();}
+    finally {await release();}
+  }
 }
 async function main(){
   check(contactCommands.has(command) || ['doctor','visibility','receipt','claude-join','claude-listen','claude-ack','identity','setup','join','whoami','device-code','unlink-devices','invite','invite-link','accept','events','watch','start','stop','status','friends','version'].includes(command),
@@ -113,7 +121,7 @@ async function main(){
     autoRefreshToken:['watch','claude-listen'].includes(command),detectSessionInUrl:false}});
   try{
     let session=(await data(db.auth.getSession())).session;
-    if(!session && (['identity','setup','join','claude-join'].includes(command)) && !cfg.id) session=(await data(db.auth.signInAnonymously())).session;
+    if(!session && (['identity','setup','join','claude-join'].includes(command)) && !cfg.id) session=(await data(require('./enrollment.cjs').signIn(db))).session;
     check(session,'No saved session; run setup on this device.');
     const me=session.user.id;
     check(!cfg.id || cfg.id===me,"Local identity changed; restore the original device session.");

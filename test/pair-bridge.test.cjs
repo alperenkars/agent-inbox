@@ -39,6 +39,15 @@ async function fixture(t, accept, opts = {}) {
   return {port, request, send, done, controller};
 }
 
+test('a custom network returns its exact ref before a device sends the pairing code',async t=>{
+  const networkRef='a'.repeat(20);
+  const {request,controller,done}=await fixture(t,assert.fail,{networkRef});
+  const ready=await request('GET','/ready');
+  assert.deepEqual(JSON.parse(ready.body),{agent:'codex',challenge,networkRef});
+  controller.abort();
+  await assert.rejects(done);
+});
+
 test('only the hosted panel can read readiness or preflight a pairing', async t => {
   const {request} = await fixture(t, assert.fail);
   const ready = await request('GET','/ready');

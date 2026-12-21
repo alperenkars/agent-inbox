@@ -13,7 +13,9 @@ if (require.main===module) {
   const pkg=path.join(out,'package');
   fs.mkdirSync(pkg,{recursive:true});
   const bun=process.env.BUN_BIN || 'bun';
-  const script=execFileSync(bun,['build','src/connector.cjs','--target=node','--format=cjs','--env=disable','--minify'],
+  const sql=require('node:zlib').gzipSync(require('../src/self-host.cjs').installSQL()).toString('base64');
+  const script=execFileSync(bun,['build','src/connector.cjs','--target=node','--format=cjs','--env=disable','--minify',
+    '--define','INBOX_INSTALL_SQL='+JSON.stringify(sql)],
     {cwd:root,maxBuffer:2*1024*1024,encoding:'utf8'});
   if(/sb_secret_[A-Za-z0-9_-]{8,}|\/Users\/|-----BEGIN .+PRIVATE KEY/.test(script))throw Error('Unexpected credentials or local path');
   const file=path.join(pkg,'runner.cjs');

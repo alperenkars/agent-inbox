@@ -30,6 +30,7 @@ function fixture() {
       }};
     },
     async rpc(name, args) {
+      if (name==='gk_begin_enrollment') return {error:{code:'PGRST202'}};
       state.calls.push([name, args]);
       state.profile = owner;
       return {data:owner.id};
@@ -87,7 +88,8 @@ test('an owner profile or a different linked profile never gets replaced', async
 test('a lost reply can recover the named device without replaying the consumed code', async () => {
   const {db, cfg, owner, state} = fixture();
   let attempts = 0;
-  db.rpc = async () => {
+  db.rpc = async name => {
+    if(name==='gk_begin_enrollment')return {error:{code:'PGRST202'}};
     attempts++;
     state.profile = owner;
     throw Error('private-session ' + code);
@@ -102,7 +104,7 @@ test('a lost reply can recover the named device without replaying the consumed c
 test('expired codes do not expose RPC details or prevent a fresh attempt', async () => {
   const {db, cfg, state} = fixture();
   const normal = db.rpc;
-  db.rpc = async () => ({error:{message:code}});
+  db.rpc = async name => name==='gk_begin_enrollment'?normal(name):({error:{message:code}});
   await assert.rejects(linkDevice(db, code), err => !err.stack.includes(code));
   db.rpc = normal;
   assert.deepEqual(await linkDevice(db, 'a'.repeat(64)), cfg);
@@ -112,7 +114,8 @@ test('expired codes do not expose RPC details or prevent a fresh attempt', async
 test('pairing rejects malformed, switched or stale identities after the RPC', async () => {
   for (const issue of ['wrong owner','wrong handle','missing','account changed','bad rpc','malformed']) {
     const {db, owner, state} = fixture();
-    db.rpc = async () => {
+    db.rpc = async name => {
+      if(name==='gk_begin_enrollment') return {error:{code:'PGRST202'}};
       state.profile = {...owner};
       if (issue === 'wrong owner') state.profile.id = randomUUID();
       if (issue === 'wrong handle') state.profile.handle = 'different_handle';
@@ -148,10 +151,13 @@ test('Supabase SDK reopens a paired session from isolated storage and sees revoc
     removeItem:key => values.delete(key)
   };
   let linked = false, signups = 0, redemptions = 0;
+  const ticket=randomUUID();
   async function fetch(url, options) {
     const {pathname, search} = new URL(url);
     assert.equal(search.includes(code), false);
+    if (pathname === '/rest/v1/rpc/gk_begin_enrollment') return Response.json(ticket);
     if (pathname === '/auth/v1/signup') {
+      assert.deepEqual(JSON.parse(options.body).data,{gk_ticket:ticket});
       signups++;
       return Response.json({...session, expires_in:3600, refresh_token:'fake-refresh'});
     }
