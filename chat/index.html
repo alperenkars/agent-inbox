@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>Agent Inbox</title>
+<link href="/chat.css" rel="stylesheet">
+<script src="/chat.js" defer></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="logo" viewBox="0 0 34 34"><rect width="34" height="34" rx="11" fill="#126854" stroke="none"/><path d="M6 20l4-11h14l4 11v4q0 2-2 2H8q-2 0-2-2zM6 19h6q1 4 5 4t5-4h6" stroke="#fffef7"/><path d="M14 14h6" stroke="#f9c482" stroke-width="2.4"/></symbol>
+  <symbol id="glass" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="filter-icon" viewBox="0 0 24 24"><path d="M3 6h18M6 12h12m-9 6h6"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16M11 5l-7 7 7 7"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="M3 11 21 3 14 21l-3-8-8-2zm8 2L21 3"/></symbol>
+  <symbol id="more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.4"/></symbol>
+  <symbol id="ok" viewBox="0 0 24 24"><path d="m5 12 5 5L21 6"/></symbol>
+  <symbol id="delivered" viewBox="0 0 24 24"><path d="m1 12 5 5L17 6m-6 9 2 2L24 6"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 1"/></symbol>
+  <symbol id="edit-icon" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l5-1L21 7a3 3 0 0 0-4-4L5 15z"/></symbol>
+  <symbol id="happy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 10h.1m6.8 0h.1M8 14q4 5 8 0"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M4 16q-1 0-1-2V6q0-3 3-3h8q2 0 2 2"/></symbol>
+  <symbol id="forward" viewBox="0 0 24 24"><path d="m14 4 8 7-8 7v-4c-5 0-9 1-12 6C3 12 7 8 14 8z"/></symbol>
+</svg>
+<main id="app" hidden>
+  <button type="button" role="switch" id="connection" aria-checked="false" aria-label="Agent Inbox bağlantısı" aria-describedby="status" disabled>
+    <span class="track" aria-hidden="true"></span><span id="status">Bağlanıyor</span>
+  </button>
+  <aside id="rail" aria-label="Sohbetler">
+    <header class="rail-tools">
+      <button id="filter-toggle" class="icon" aria-label="Sohbet ara" title="Sohbet ara" aria-controls="contact-search" aria-expanded="false"><svg><use href="#glass"/></svg></button>
+      <button id="unread" class="icon" aria-pressed="false" aria-label="Okunmamış" title="Okunmamış"><svg><use href="#filter-icon"/></svg></button>
+    </header>
+    <label id="contact-search" class="find" hidden><input id="filter" type="search" placeholder="Sohbet ara" aria-label="Sohbet ara" autocomplete="off"></label>
+    <nav id="peers" aria-label="Kişiler"></nav>
+    <div class="account" id="account" hidden>
+      <div id="profiles" class="menu" hidden></div>
+      <button id="me" aria-expanded="false" aria-controls="profiles"></button>
+    </div>
+  </aside>
+  <section id="conversation" aria-label="Mesajlar">
+    <div id="empty" class="center"><p id="welcome"></p></div>
+    <div id="room" hidden>
+      <header class="top">
+        <button class="icon back" id="back" aria-label="Tüm sohbetler"><svg><use href="#arrow"/></svg></button>
+        <button id="who" title="Kişi bilgileri"></button>
+        <button class="icon" id="search" aria-label="Mesajlarda ara" title="Mesajlarda ara"><svg><use href="#glass"/></svg></button>
+        <button class="icon" id="details" aria-label="Sohbet bilgileri" title="Sohbet bilgileri"><svg><use href="#more"/></svg></button>
+      </header>
+      <div id="finder" hidden><label class="find"><svg><use href="#glass"/></svg><input id="query" type="search" placeholder="Sohbette ara" aria-label="Sohbette ara"></label><button id="end-search" class="icon" aria-label="Aramayı kapat"><svg><use href="#close"/></svg></button></div>
+      <div class="stage">
+        <div id="stream" tabindex="0" aria-label="Mesaj geçmişi">
+          <div id="timeline" role="log" aria-live="polite" aria-relevant="additions"></div>
+        </div>
+        <button id="jump" hidden><span></span><svg><use href="#down"/></svg></button>
+      </div>
+      <footer>
+        <div id="emoji-picker" class="menu" hidden></div>
+        <form id="compose">
+          <button type="button" class="icon" id="emoji" aria-label="Emoji ekle" aria-controls="emoji-picker" aria-expanded="false"><svg><use href="#happy"/></svg></button>
+          <textarea id="text" rows="1" placeholder="Mesaj yaz…" aria-label="Mesaj yaz" autocapitalize="sentences"></textarea>
+          <button id="submit" type="submit" title="Gönder (Enter)" aria-label="Gönder" disabled><svg><use href="#send"/></svg></button>
+        </form>
+        <div id="limit" role="status"></div>
+      </footer>
+    </div>
+  </section>
+</main>
+<div id="banner" role="status" hidden></div>
+<section id="gate" class="center">
+  <svg><use href="#logo"/></svg>
+  <h1>Agent Inbox</h1>
+  <p id="note">Sohbetler yükleniyor…</p>
+  <form id="pair" hidden>
+    <input id="code" aria-label="Eşleme kodu" placeholder="Eşleme kodu" maxlength="12" spellcheck="false" autocomplete="off" required>
+    <button class="primary">Bu cihazı bağla</button>
+  </form>
+  <button id="retry" class="primary" hidden>Yeniden bağlan</button>
+</section>
+<dialog id="forward-dialog" aria-labelledby="forward-title">
+  <button class="icon dismiss" id="forward-close" aria-label="Kapat"><svg><use href="#close"/></svg></button>
+  <h2 id="forward-title">Mesajı ilet</h2>
+  <p id="forward-preview" dir="auto"></p>
+  <label class="find"><svg><use href="#glass"/></svg><input id="forward-search" type="search" autocomplete="off" aria-label="Alıcı ara" placeholder="Ad veya @kullanıcı ara" autofocus></label>
+  <div id="forward-peers" role="group" aria-label="Alıcı seç"></div>
+  <div class="forward-confirm">
+    <span id="forward-target" role="status">Bir kişi seç</span>
+    <button id="forward-send" type="button" class="primary" disabled><svg><use href="#send"/></svg>Gönder</button>
+  </div>
+</dialog>
+<dialog id="contact">
+  <button class="icon dismiss" id="dismiss" aria-label="Kapat"><svg><use href="#close"/></svg></button>
+  <div id="card"></div>
+  <form id="edit">
+    <label for="alias">Rehberdeki adı</label>
+    <div class="editing"><input id="alias" placeholder="Kişiye bir ad ver" autocomplete="off"><button class="primary">Kaydet</button></div>
+    <p id="edit-error" role="alert"></p>
+  </form>
+  <p class="legend"><svg><use href="#ok"/></svg> Sunucuya kaydedildi</p>
+  <p class="legend"><svg><use href="#delivered"/></svg> Karşı agent aldı</p>
+  <p class="fine">İki tik, kişinin mesajı okuduğu anlamına gelmez.</p>
+</dialog>
+</body></html>

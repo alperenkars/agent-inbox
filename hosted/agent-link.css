@@ -1,0 +1,13 @@
+#agent-link[open]{display:flex;flex-direction:column;gap:14px;max-height:94dvh}
+#agent-title{font-size:20px;letter-spacing:-.6px;padding-right:20px}
+#agent-close{font-size:22px;font-weight:300}
+#agent-choices{display:flex;gap:3px;padding:3px;border-radius:13px;background:var(--soft)}
+#agent-choices button{flex:1;min-height:36px}
+#agent-choices [aria-pressed=true]{background:var(--paper);color:var(--accent);font-weight:550;box-shadow:0 1px 3px #10281c12}
+#agent-link p{font-size:13px;color:var(--dim)}
+#agent-note{align-self:center;text-align:center}
+#agent-note:empty{display:none}
+#agent-source,#agent-manual{font:12px/1.45 ui-monospace,monospace;overflow-wrap:anywhere}
+#agent-source{user-select:text}
+#agent-manual{padding:10px;background:var(--soft);min-height:90px;border-radius:10px;resize:vertical}
+#agent-copy:disabled{color:var(--accent);background:var(--active)}

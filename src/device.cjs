@@ -15,7 +15,7 @@ async function settings(command,args,file,read,write){
   }
   if(command==='join'){
     const link=new URL(args[0]);
-    if(link.href.split('#')[0]!==invitePage || !/^#[a-f0-9]{64}$/.test(link.hash))throw Error('Geçersiz davet.');
+    if(![invitePage,invitePage+'inbox/',invitePage+'start/'].includes(link.href.split('#')[0]) || !/^#[a-f0-9]{64}$/.test(link.hash))throw Error('Geçersiz davet.');
   }
   const response=await fetch(new URL('config.json',invitePage),{signal:AbortSignal.timeout(10000),redirect:'error'});
   if(!response.ok)throw Error('Pilot yapılandırması henüz yayımlanmadı.');

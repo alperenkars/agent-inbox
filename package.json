@@ -1,10 +1,30 @@
 {
-  "name": "agent-inbox",
-  "dependencies": {
+  "name": "@alperenkars/agent-inbox",
+  "version": "0.9.0-beta.1",
+  "private": true,
+  "description": "Codex ve Claude Code için kişisel arkadaş rehberi ve gelen kutusu.",
+  "scripts": {
+    "test": "node --test test/*.test.cjs",
+    "test:sql": "bash test/sql.sh backend/006_directory.sql test/directory.sql backend/007_devices.sql test/devices.sql backend/008_signup.sql test/signup.sql",
+    "test:codex": "node test/codex-local.cjs",
+    "test:package": "node test/connector-package.cjs",
+    "build:hosted": "node scripts/build-hosted.cjs",
+    "build:connector": "node scripts/build-connector.cjs && node scripts/build-hosted.cjs --start",
+    "build": "npm run build:hosted && npm run build:connector"
+  },
+  "bin": {
+    "agent-inbox": "runner.cjs"
+  },
+  "engines": {
+    "node": ">=22.4.0"
+  },
+  "files": [
+    "runner.cjs",
+    "THIRD-PARTY.txt",
+    "CONNECT.md"
+  ],
+  "devDependencies": {
     "@supabase/supabase-js": "2.120.0",
     "proper-lockfile": "4.1.2"
-  },
-  "version": "0.6.0",
-  "private": true,
-  "description": "Davet ile Codex gelen kutuları arasında bağlantı paylaşımı."
+  }
 }

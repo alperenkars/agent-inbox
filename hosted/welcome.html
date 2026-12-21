@@ -1,0 +1,20 @@
+<form id="enroll" hidden>
+  <input type="password" id="entry" placeholder="Davet bağlantısı veya cihaz kodu" aria-label="Davet bağlantısı veya cihaz kodu" required autocomplete="off" spellcheck="false" maxlength="256">
+  <input id="handle" type="text" aria-label="Kullanıcı adın" placeholder="Kullanıcı adın" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24" hidden>
+  <button class="primary" id="join">Devam et</button>
+  <button type="button" id="cancel" hidden>Vazgeç</button>
+</form>
+<dialog id="sharing" aria-labelledby="share-title">
+  <button class="icon dismiss" id="dismiss-sharing" aria-label="Kapat"><svg><use href="#close"/></svg></button>
+  <h2 id="share-title">Kişi ekle</h2>
+  <p id="account-name"></p>
+  <button id="make-invite" class="primary">Davet bağlantısı oluştur</button>
+  <button id="accept-invite">Davet kabul et</button>
+  <button id="make-device">Kendi cihazımı bağla</button>
+  <button id="revoke">Bağlı cihazları ayır</button>
+  <p id="share-note" role="status"></p>
+  <div id="share-result" hidden>
+    <input id="share-value" readonly autocomplete="off" aria-label="Kopyalanacak değer">
+    <button type="button" class="primary" id="copy-code">Kopyala</button>
+  </div>
+</dialog>

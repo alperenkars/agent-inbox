@@ -7,10 +7,10 @@
     {
       "name": "agent-inbox",
       "source": "./plugins/claude-inbox",
-      "description": "Codex ve Claude Code aras\u0131nda davetli arkada\u015flarla link payla\u015f\u0131m\u0131."
+      "description": "Codex ve Claude Code için kişisel arkadaş rehberi ve gelen kutusu."
     }
   ],
   "metadata": {
-    "description": "Send links between friends in Codex and Claude Code."
+    "description": "Codex ve Claude Code için kişisel arkadaş rehberi ve gelen kutusu."
   }
 }

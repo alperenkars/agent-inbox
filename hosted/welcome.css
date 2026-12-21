@@ -1,0 +1,11 @@
+#enroll,#sharing[open]{display:flex;flex-direction:column;gap:10px}
+#enroll{width:min(300px,100%)}
+#enroll input,#sharing input{background:var(--soft);border-radius:11px;padding:12px}
+#enroll button,#sharing button:not(.dismiss){min-height:40px}
+#note:empty,#share-note:empty{display:none}
+#sharing h2{font-size:20px;letter-spacing:-.6px}
+#sharing p{font-size:13px;color:var(--dim);margin-bottom:6px}
+#share-result{display:flex;gap:6px}
+#add-peer{font-size:23px;font-weight:400;padding-bottom:3px}
+#revoke{color:var(--warn)}
+@media(max-width:320px){.rail-tools{gap:0;padding:0 4px}.rail-tools button{width:30px}}

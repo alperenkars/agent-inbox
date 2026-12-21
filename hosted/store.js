@@ -1,0 +1,302 @@
+// The authenticated Supabase client belongs to the host. This store uses
+// only the profile's own RLS-scoped reads, RPCs and Realtime channel.
+import envelopeModule from '../src/envelope.cjs';
+
+const {uuid, envelope, validateBody} = envelopeModule;
+const fields = 'id,contact,sender,sender_handle,recipient,kind,body,link,created_at,delivered_at';
+const pageSize = 60;
+const isId = x => typeof x === 'string' && uuid.test(x);
+const isHandle = x => typeof x === 'string' && /^[a-z][a-z0-9_]{1,23}$/.test(x);
+const isTime = x => typeof x === 'string' &&
+  /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$/.test(x) &&
+  Number.isFinite(Date.parse(x));
+const issue = message => Object.assign(Error(message), {public:message});
+
+async function data(query) {
+  const {data:result, error} = await query;
+  if (!error) return result;
+  switch (error.message) {
+    case 'Accepted friendship required': throw issue('Önce arkadaşlık davetini kabul edin.');
+    case 'Recipient needs a text-capable client': throw issue('Bu kişi henüz metin alamıyor. Bir bağlantı gönderebilirsin.');
+    case 'Message ID conflict': throw issue('Bu ileti kimliği farklı bir mesaj için kullanılmış.');
+    default: throw issue('Mesaj hizmetine ulaşılamadı. Tekrar dene.');
+  }
+}
+
+function messageOf(row, me) {
+  if (!isId(row?.id) || !isId(row.contact) || !isTime(row.created_at) ||
+      (row.delivered_at != null && !isTime(row.delivered_at)) ||
+      !isId(row.sender) || !isId(row.recipient) || row.sender === row.recipient ||
+      (row.sender !== me && row.recipient !== me) ||
+      !['link', 'text'].includes(row.kind)) return null;
+  try {
+    const {event:id, kind, body, link} = envelope(row);
+    return {id, contact:row.contact, kind, text:body ?? link, mine:row.sender === me,
+      at:row.created_at, deliveredAt:row.delivered_at ?? null};
+  } catch { return null; }
+}
+
+function displayName(value) {
+  if (typeof value !== 'string' || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value)) {
+    throw issue('Geçersiz kişi adı.');
+  }
+  const name = value.normalize('NFC').trim().replace(/\s+/gu,' ');
+  if (name && (!name.normalize('NFKD').replace(/\p{M}/gu,'') || [...name].length > 64 ||
+               name.startsWith('@') || isId(name))) {
+    throw issue('Ad 1–64 karakter olmalı. @kullanıcı ve bağlantı kimlikleri ayrılmıştır.');
+  }
+  return name;
+}
+
+export async function openStore(db, {onChange = () => {}, storage, userId} = {}) {
+  const me = userId ?? (await data(db.auth.getSession())).session?.user?.id;
+  if (!isId(me)) throw issue('Oturum açman gerekiyor.');
+  const profile = await data(db.from('gk_profiles').select('id,handle').eq('id', me).single());
+  if (profile?.id !== me || !isHandle(profile.handle)) throw issue('Kayıtlı profil ile oturum eşleşmiyor.');
+
+  // A sandboxed app frame can deny Web Storage access. Keep preferences
+  // scoped to the frame in that case. Never persist tokens or messages here.
+  if (storage === undefined) {
+    try { storage = globalThis.localStorage; } catch {}
+  }
+  const prefix = 'agent-inbox:' + me + ':';
+  const modeKey = prefix + 'mode';
+  const scratch = new Map();
+  function read(key) {
+    if (scratch.has(key)) return scratch.get(key);
+    try { return storage?.getItem(key); } catch { return null; }
+  }
+  function write(key, value) {
+    try {
+      if (storage) {
+        storage.setItem(key, value);
+        scratch.delete(key);
+        return;
+      }
+    } catch {}
+    scratch.set(key, value);
+  }
+  let mode = read(modeKey);
+  let closed = false, connected = false, channel, timer, authListener;
+  let revision = 0, changes = Promise.resolve(), beating = false;
+  const heads = new Map();
+  const enabled = () => !closed && mode !== 'off';
+  const settings = () => ({enabled:enabled(), sharing:enabled() && mode === 'on'});
+  const sync = () => { if (!closed) onChange({type:'sync'}); };
+  function active() {
+    if (closed) throw issue('Oturum kapandı.');
+  }
+  function requireOnline() {
+    active();
+    if (!enabled()) throw issue('Gelen kutusu çevrimdışı. Önce çevrimiçi ol.');
+  }
+
+  async function directory() {
+    const rows = await data(db.rpc('gk_directory'));
+    return rows.filter(p => p.relationship === 'accepted' && isId(p.contact) && isHandle(p.handle))
+      .map(({contact, handle, presence, supports_text}) => {
+        let name;
+        try { name = displayName(read(prefix + contact) || ''); } catch {}
+        return {contact, handle, name:name || handle,
+          presence:['connected','inactive'].includes(presence) ? presence : 'unknown',
+          supports_text:supports_text === true};
+      }).sort((a,b) => a.name.localeCompare(b.name,'tr') || a.handle.localeCompare(b.handle));
+  }
+
+  async function snapshot() {
+    active();
+    const state = () => ({me:{handle:profile.handle}, connected, ...settings(), peers:[]});
+    if (!enabled()) return state();
+    const version = revision;
+    const nested = {referencedTable:'gk_events', ascending:false};
+    const [peers, rows] = await Promise.all([
+      directory(),
+      data(db.from('gk_contacts').select('id,gk_events(' + fields + ')')
+        .eq('accepted',true).in('gk_events.kind',['text','link'])
+        .order('created_at',nested).order('id',nested).limit(1,nested))
+    ]);
+    if (!enabled() || version !== revision) return state();
+    const latest = new Map(rows.map(row => [row.id, messageOf(row.gk_events?.[0],me)]));
+    return {...state(), peers:peers.map(peer => {
+      const last = latest.get(peer.contact);
+      return {...peer, last:last?.contact === peer.contact ? last : null};
+    })};
+  }
+
+  async function history(contact, before, beforeId) {
+    active();
+    const empty = {messages:[], more:false};
+    if (!enabled()) return empty;
+    if (!isId(contact)) throw issue('Geçersiz kişi.');
+    const version = revision;
+    const latest = before == null && beforeId == null;
+    const previous = latest && heads.get(contact);
+    const messages = [];
+    let more;
+    // After a missed burst, the previous page head may be more than one
+    // page away. Bridge that gap, without advancing the head on a failed read.
+    do {
+      const query = db.from('gk_events').select(fields + ',gk_contacts!inner(accepted)')
+        .eq('gk_contacts.accepted',true).eq('contact',contact).in('kind',['text','link'])
+        .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(pageSize + 1);
+      if (before != null || beforeId != null) {
+        if (!isTime(before) || !isId(beforeId)) throw issue('Geçersiz geçmiş konumu.');
+        query.or('created_at.lt.' + before + ',and(created_at.eq.' + before + ',id.lt.' + beforeId + ')');
+      }
+      const rows = await data(query);
+      if (!enabled() || version !== revision) return empty;
+      more = rows.length > pageSize;
+      const page = rows.slice(0,pageSize);
+      for (const row of page) {
+        const message = messageOf(row,me);
+        if (message?.contact === contact) messages.push(message);
+      }
+      if (!previous || !more || page.some(row => row.id === previous)) break;
+      const tail = page.at(-1);
+      if (tail.id === beforeId || !isId(tail.id) || !isTime(tail.created_at)) {
+        throw issue('Geçersiz geçmiş konumu.');
+      }
+      before = tail.created_at;
+      beforeId = tail.id;
+    } while (true);
+    if (latest && messages.length) heads.set(contact, messages[0].id);
+    return {messages:messages.reverse(), more};
+  }
+
+  async function send(contact, text, id) {
+    requireOnline();
+    if (!isId(contact) || !isId(id)) throw issue('Geçersiz kişi veya ileti kimliği.');
+    try { validateBody(text); } catch (err) { throw issue(err.message); }
+    let link;
+    if (/^https?:\/\/\S+$/i.test(text)) {
+      try { link = new URL(text); } catch { throw issue('Geçersiz bağlantı.'); }
+      if (link.username || link.password || link.href.length > 2048) throw issue('Geçersiz bağlantı.');
+    }
+    const result = await data(db.rpc(link ? 'gk_send' : 'gk_send_text', {
+      p_id:id, p_contact:contact, ...(link ? {p_link:link.href} : {p_body:text})
+    }));
+    if (result !== id.toLowerCase()) throw issue('Sunucudan eşleşen ileti kimliği alınamadı.');
+    return {id:result};
+  }
+
+  async function alias(contact, value) {
+    requireOnline();
+    if (!isId(contact)) throw issue('Geçersiz kişi.');
+    const name = displayName(value);
+    const peers = await directory();
+    requireOnline();
+    if (!peers.some(p => p.contact === contact)) throw issue('Kişi artık rehberinde değil.');
+    write(prefix + contact, name);
+    sync();
+    return {updated:1};
+  }
+
+  async function heartbeat() {
+    if (beating || !connected || !settings().sharing) return;
+    beating = true;
+    try { await data(db.rpc('gk_heartbeat')); } catch {} finally { beating = false; }
+  }
+
+  function changed({new:row}) {
+    if (!enabled() || !row || (row.sender !== me && row.recipient !== me)) return;
+    if (row.kind === 'accepted') return sync();
+    const message = messageOf(row, me);
+    if (message) onChange({type:'message', message});
+  }
+
+  function connect() {
+    if (channel || !enabled()) return;
+    const current = channel = db.channel('inbox-' + crypto.randomUUID());
+    for (const column of ['sender','recipient']) {
+      for (const event of ['INSERT','UPDATE']) {
+        current.on('postgres_changes', {schema:'public',table:'gk_events',event,filter:column + '=eq.' + me},
+          payload => { if (channel === current) changed(payload); });
+      }
+    }
+    current.subscribe(state => {
+      if (!enabled() || channel !== current) return;
+      connected = state === 'SUBSCRIBED';
+      if (connected) void heartbeat();
+      sync();
+    });
+  }
+  async function disconnect() {
+    const old = channel;
+    channel = null;
+    connected = false;
+    if (old) await db.removeChannel(old);
+  }
+  function setMode(value) {
+    mode = value;
+    write(modeKey,value);
+    if (!enabled()) void disconnect().catch(() => {});
+    else connect();
+    sync();
+  }
+  async function online(value) {
+    active();
+    if (typeof value !== 'boolean') throw issue('Geçersiz bağlantı seçimi.');
+    const request = ++revision;
+    if (!value) setMode('off');
+    const visibility = enabled => data(db.rpc('gk_visibility',{p_enabled:enabled}));
+    const change = changes.then(async () => {
+      if (!value) {
+        // Stop all local reads immediately even when the remote is unreachable.
+        await visibility(false).catch(() => {});
+      } else if (!closed && request === revision) {
+        try {
+          await visibility(true);
+          if (!closed && request === revision) await data(db.rpc('gk_heartbeat'));
+          if (!closed && request === revision) setMode('on');
+        } catch (error) {
+          if (!closed && !settings().sharing) await visibility(false).catch(() => {});
+          throw error;
+        }
+      }
+      return settings();
+    });
+    changes = change.catch(() => {});
+    return change;
+  }
+
+  function changedStorage(event) {
+    if (closed || (event.key && !event.key.startsWith(prefix))) return;
+    if (!event.key || event.key === modeKey) {
+      revision++;
+      mode = read(modeKey);
+      if (!enabled()) void disconnect().catch(() => {});
+      else connect();
+    }
+    sync();
+  }
+
+  async function close() {
+    if (closed) return;
+    closed = true;
+    clearInterval(timer);
+    authListener?.unsubscribe();
+    globalThis.removeEventListener?.('storage',changedStorage);
+    await disconnect();
+  }
+
+  try {
+    if (!userId && db.auth.onAuthStateChange) {
+      authListener = db.auth.onAuthStateChange((event,session) => {
+        if (event === 'SIGNED_OUT' || session?.user?.id !== me) {
+          void close().catch(() => {});
+          onChange({type:'sync'});
+        }
+      }).data.subscription;
+    }
+    await data(db.rpc('gk_enable_text'));
+    active();
+    connect();
+    timer = setInterval(heartbeat,35000);
+    timer.unref?.();
+    globalThis.addEventListener?.('storage',changedStorage);
+    return {snapshot, history, send, alias, rename:alias, online, close};
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
