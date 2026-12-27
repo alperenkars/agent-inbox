@@ -237,6 +237,8 @@ const request=async(action,{contact,text,id,name,enabled,before,beforeId})=>{
     case 'history': return store.history(contact,before,beforeId);
     case 'send': return store.send(contact,text,id);
     case 'rename': return store.alias(contact,name);
+    case 'getAuto': return store.getAuto(contact);
+    case 'setAuto': return store.setAuto(contact,enabled);
     case 'online': return store.online(enabled);
     default: throw Error('Unknown operation');
   }

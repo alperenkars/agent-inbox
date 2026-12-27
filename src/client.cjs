@@ -10,7 +10,7 @@ const {paused,pauseGate} = require('./pause.cjs');
 const ROOT = process.env.AGENT_INBOX_DIR || path.join(os.homedir(), '.agent-inbox');
 const configPath = path.join(ROOT, 'pilot.json');
 const [command,...args] = process.argv.slice(2);
-const {uuid,insertedEvent} = require('./envelope.cjs');
+const {uuid} = require('./envelope.cjs');
 const {contactCommands, contactCommand, receiverStatus, setVisibility, doctor} = require('./directory.cjs');
 function check(ok,msg) { if(!ok) throw Error(msg); }
 function read(file) { return JSON.parse(fs.readFileSync(file,'utf8')); }
@@ -37,72 +37,50 @@ async function data(op) {
   return data;
 }
 const {codex,createCodexReceiver}=require('./codex.cjs');
-const {deliverPending}=require('./pending.cjs');
+const {receive,pump,modelPump,allowed}=require('./delivery.cjs');
 const {invitePage,healthy,startReceiver,settings}=require('./device.cjs');
 async function watch(db,me,onConnection){
   // proper-lockfile tracks held locks by target, independently of lockfilePath.
   const release=await lockfile.lock(ROOT,{lockfilePath:path.join(ROOT,'receiver.lock'),stale:20000});
-  let closing=false,running=null,again=false,connection='CONNECTING';
+  let closing=false,connection='CONNECTING';
   let stop;
   const stopped=new Promise(resolve=>{stop=resolve;});
   for(const signal of ['SIGINT','SIGTERM'])process.once(signal,stop);
   function heartbeat(){write(path.join(ROOT,'receiver-health.json'),{time:Date.now(),status:connection});if(fs.existsSync(path.join(ROOT,'receiver.stop')))stop();}
   const beat=setInterval(heartbeat,3000);
-  const pushed=new Set();
-  const receiver=createCodexReceiver(ROOT), acknowledged=new Set();
-  const gate=pauseGate(ROOT,()=>drain('resume'));
+  const receiver=createCodexReceiver(ROOT);
+  const gate=pauseGate(ROOT,()=>drain());
   const blocked=()=>closing||gate.blocked();
-  async function publishReceipt(row,reason){
+  const report=()=>console.error('Inbox sync failed. Retrying.');
+  const models=modelPump(db,me,blocked,async row=>{
     const started=Date.now();
     const receipt=await receiver.deliver(row);
     check(receipt.event===row.id && receipt.turn,'Invalid Codex receipt');
     const processed=Date.now();
     await data(db.rpc('gk_ack',{p_id:row.id}));
-    if(acknowledged.size>=512)acknowledged.delete(acknowledged.values().next().value);
-    acknowledged.add(row.id);
-    const via=pushed.delete(row.id)?'realtime':reason;
-    console.log(JSON.stringify({via,kind:row.kind,...receipt,agentMs:processed-started,ackMs:Date.now()-processed}));
-  }
-  async function drain(reason,instant){
-    if(blocked())return;
-    if(running){again=true;return running;}
-    running=(async()=>{
-      do{
-        again=false;
-        if(instant) {
-          const row=instant;
-          instant=null;
-          try { await publishReceipt(row,reason); }
-          catch(error){ console.error(row.id,error.message); }
-        }else await deliverPending(db,me,blocked,row=>publishReceipt(row,reason));
-      }while(again&&!blocked());
-    })().catch(e=>console.error('Sync:',e.message)).finally(()=>{running=null;});
-    return running;
-  }
+    console.log(JSON.stringify({kind:row.kind,...receipt,agentMs:processed-started,ackMs:Date.now()-processed}));
+    return true;
+  },report);
+  // A push can wake the receiver, but never authorizes a model turn.
+  const device=pump(async()=>{
+    await receive(db,me,blocked);
+    if(!blocked())models.run();
+  },blocked,report);
+  const drain=device.run;
   const sub=connectInbox(db,'inbox-'+me,[
-    [{event:'INSERT',filter:'recipient=eq.'+me},payload=>{
-      if(blocked())return;
-      const id=payload.new?.id;
-      if(acknowledged.has(id))return;
-      if(uuid.test(id)){
-        if(pushed.size>=1000)pushed.delete(pushed.values().next().value);
-        pushed.add(id);
-        console.log('REALTIME_INSERT',id);
-      }
-      drain('event-reconcile',insertedEvent(payload,me));
-    }]
-  ],s=>{connection=s;onConnection(s);heartbeat();console.log('Realtime:',s);if(s==='SUBSCRIBED')drain('reconnect');});
+    [{event:'INSERT',filter:'recipient=eq.'+me},drain]
+  ],s=>{connection=s;onConnection(s);heartbeat();console.log('Realtime:',s);if(s==='SUBSCRIBED')drain();});
   let timer;
   try {
     await sub.ready;
     // Catch missed notifications on reconnect or publication misconfiguration.
-    timer=setInterval(()=>drain('reconcile'),30000);
-    await drain('startup');
+    timer=setInterval(drain,30000);
+    await drain();
     await stopped;
   } finally {
     clearInterval(beat);connection='STOPPED';heartbeat();
     closing=true;gate.close();clearInterval(timer);
-    try {await sub.close();if(running)await running;await receiver.close();}
+    try {await sub.close();await device.wait();await models.wait();await receiver.close();}
     finally {await release();}
   }
 }
@@ -182,6 +160,7 @@ async function main(){
     }
     else if(command==='claude-ack'){
       check(uuid.test(args[0]),'Expected a message UUID.');
+      check(await allowed(db,args[0]),'Automatic processing is disabled for this message.');
       await data(db.rpc('gk_ack',{p_id:args[0]}));
       console.log('acknowledged',args[0]);
     }

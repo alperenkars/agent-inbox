@@ -14,10 +14,11 @@ const {linkDevice,verifyDevice} = require('./link-device.cjs');
 const {waitForPanel} = require('./pair-bridge.cjs');
 const {codex,createCodexReceiver} = require('./codex.cjs');
 const {checkClaude,receiveClaude} = require('./claude-print.cjs');
-const {watchClaude} = require('./claude.cjs');
+const {monitor} = require('./monitor.cjs');
+const {supervise,running,setLogin}=require('./supervisor.cjs');
 const {connectInbox} = require('./connection.cjs');
-const {deliverPending} = require('./pending.cjs');
-const {uuid} = require('./envelope.cjs');
+const {data,receive,pump,modelPump,allowed}=require('./delivery.cjs');
+const {uuid,validateBody} = require('./envelope.cjs');
 const {setupURL,selectAgent,show} = require('./setup.cjs');
 
 function fail(text) { throw Object.assign(new Error(text),{public:true}); }
@@ -133,6 +134,7 @@ async function ack(db,root,cfg,id) {
   const file=path.join(root,'pending-'+id);
   const ticket=JSON.parse(read(file));
   if(!ticket||ticket.owner!==cfg.id||Date.now()-ticket.time>3600000)fail('Bu ileti dinleyici tarafından gösterilmedi.');
+  if(!await allowed(db,id))fail('Bu ileti artık otomatik işlenemiyor.');
   const {error}=await db.rpc('gk_ack',{p_id:id});
   if(error)fail('Alındı kaydı doğrulanamadı.');
   fs.rmSync(file,{force:true});
@@ -140,7 +142,7 @@ async function ack(db,root,cfg,id) {
 }
 async function automatic(db,root,cfg,agent,signal,changed) {
   const receiver=agent==='codex'?createCodexReceiver(root):null;
-  let running,again,closed=false;
+  let closed=false;
   const stop=()=>closed||signal.aborted;
   async function deliver(row) {
     if(stop()||row.recipient!==cfg.id||row.delivered_at!=null||!uuid.test(row.id))return;
@@ -160,72 +162,60 @@ async function automatic(db,root,cfg,agent,signal,changed) {
     if(error)throw Error('ACK failed');
     fs.rmSync(token,{force:true});
     console.log('ALINDI '+row.id);
+    return true;
   }
-  function drain(){
+  const report=()=>console.error('Ajan teslimi yeniden denenecek.');
+  const models=agent==='inbox'?null:modelPump(db,cfg.id,stop,deliver,report);
+  const device=pump(async()=>{
+    await receive(db,cfg.id,stop);
     if(stop())return;
-    if(running){again=true;return;}
-    running=(async()=>{
-      do {
-        again=false;
-        // Treat Realtime as a wakeup. Only process pending rows read with RLS.
-        await deliverPending(db,cfg.id,stop,async row=>{
-          try {await deliver(row);} catch {throw Error('Teslim bekliyor.');}
-        });
-      }while(again&&!stop());
-    })().catch(()=>console.error('Yeniden bağlanılıyor.')).finally(()=>{running=null;});
-  }
+    if(models)models.run();
+    else write(path.join(root,'signal'),randomUUID());
+  },stop,()=>changed('CHANNEL_ERROR'));
+  const drain=device.run;
   const sub=connectInbox(db,'device-'+cfg.deviceId,[
     [{event:'INSERT',filter:'recipient=eq.'+cfg.id},drain]
   ],s=>{changed(s);if(s==='SUBSCRIBED')drain();});
   let timer;
   try {
     await sub.ready;
-    timer=setInterval(drain,30000);
+    timer=setInterval(drain,60000);
     drain();
     if(!signal.aborted)await new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
   } finally {
     closed=true;
     clearInterval(timer);
     try {await sub.close();}
-    finally {await running;await receiver?.close();}
+    finally {await device.wait();await models?.wait();await receiver?.close();}
   }
 }
-async function listen(db,root,cfg,agent,monitor) {
+async function listen(db,root,cfg,agent) {
   const unlock=await lockfile.lock(path.join(root,'listener'),{realpath:false,stale:20000});
   const stop=path.join(root,'stop');
   const stateFile=path.join(root,'state.json');
   const controller=new AbortController();
   const cancel=()=>controller.abort();
-  const mode=monitor?'monitor':agent;
+  const mode=agent;
   let status='CONNECTING',verifying=false;
   function changed(s){
     status=s;
     write(stateFile,JSON.stringify({time:Date.now(),state:status,mode}));
   }
-  if(!monitor)for(const s of ['SIGTERM','SIGINT'])process.once(s,cancel);
-  const finish=()=>monitor?process.emit('SIGTERM','SIGTERM'):cancel();
+  for(const s of ['SIGTERM','SIGINT'])process.once(s,cancel);
   const heartbeat=setInterval(()=>{
-    if(fs.existsSync(stop))return finish();
+    if(fs.existsSync(stop))return cancel();
     changed(status);
   },2500);
   const check=setInterval(async()=>{
     if(verifying)return;
     verifying=true;
     try {await verifyDevice(db,cfg);}
-    catch {finish();}
+    catch {cancel();}
     finally {verifying=false;}
   },60000);
   try {
     changed(status);
-    if(monitor) {
-      for(const file of fs.readdirSync(root)){
-        if(file.startsWith('pending-')&&uuid.test(file.slice(8))&&Date.now()-fs.statSync(path.join(root,file)).mtimeMs>3600000)
-          fs.rmSync(path.join(root,file),{force:true});
-      }
-      await watchClaude(db,cfg.id,root,changed,row=>{
-        write(path.join(root,'pending-'+row.id),JSON.stringify({owner:cfg.id,time:Date.now()}));
-      });
-    } else await automatic(db,root,cfg,agent,controller.signal,changed);
+    await automatic(db,root,cfg,agent,controller.signal,changed);
   } catch (error) {
     if (error.code === 'INBOX_FULL') {
       status = 'INBOX_FULL';
@@ -235,7 +225,7 @@ async function listen(db,root,cfg,agent,monitor) {
   } finally {
     clearInterval(heartbeat);clearInterval(check);
     changed(status==='INBOX_FULL'?status:'STOPPED');
-    if(!monitor)for(const s of ['SIGTERM','SIGINT'])process.removeListener(s,cancel);
+    for(const s of ['SIGTERM','SIGINT'])process.removeListener(s,cancel);
     await unlock();
   }
 }
@@ -249,7 +239,7 @@ function install(root) {
   if(path.resolve(license)!==path.join(root,'THIRD-PARTY.txt'))write(path.join(root,'THIRD-PARTY.txt'),fs.readFileSync(license));
   return runner;
 }
-async function launch(root,agent,runner,network) {
+async function launch(root,agent,runner,network,deviceOnly=false) {
   const log=fs.openSync(path.join(root,'receiver.log'),'a',0o600);
   const env={};
   for(const k of ['PATH','HOME','TMPDIR','TEMP','TMP','USER','LANG','USERPROFILE','SystemRoot','APPDATA',
@@ -257,7 +247,7 @@ async function launch(root,agent,runner,network) {
     if(process.env[k])env[k]=process.env[k];
   }
   env.PATH=(env.PATH||'').split(path.delimiter).filter(p=>path.isAbsolute(p)&&!p.split(path.sep).includes('node_modules')).join(path.delimiter);
-  const child=spawn(process.execPath,[runner,...network.prefix,'worker',agent],{cwd:root,detached:true,windowsHide:true,
+  const child=spawn(process.execPath,[runner,...network.prefix,deviceOnly?'supervise-inbox':'supervise',agent],{cwd:root,detached:true,windowsHide:true,
     stdio:['ignore',log,log],env});
   fs.closeSync(log);
   child.unref();
@@ -270,7 +260,7 @@ async function launch(root,agent,runner,network) {
     fail('Canlı bağlantı sınırı doldu. Bir paneli veya dinleyiciyi kapatıp tekrar dene.');
   fail('Canlı bağlantı doğrulanamadı. Durumu status ile kontrol et.');
 }
-const usage='agent-inbox [--network <ref>] [codex | desktop | claude | monitor] [--no-open] · status | stop | disconnect <codex|claude> · self-host [--sql]';
+const usage='agent-inbox [--network <ref>] [codex | desktop | claude | monitor] [--no-open] · send <codex|claude> @handle <UUID> · status | stop | disconnect | start-at-login | no-start-at-login | receive <codex|claude> · self-host [--sql]';
 async function main(argv) {
   if(['help','-h','--help'].includes(argv[0]))return console.log(usage);
   if(['-v','--version'].includes(argv[0]))return console.log(require('../package.json').version);
@@ -287,7 +277,29 @@ async function main(argv) {
     const sep=network.ref?'&':'?';
     return show(network.base+(cmd==='desktop'?sep+'profile=claude#desktop':'#choose'),args[0]==='--no-open');
   }
-  const control=['status','stop','worker','disconnect'].includes(cmd);
+  if(cmd==='send'){
+    const [name,handle,id]=args;
+    if(args.length!==3 || !/^@[a-z][a-z0-9_]{1,23}$/.test(handle) || !uuid.test(id) || process.stdin.isTTY)
+      fail('Metni standart girdiden ver. send <codex|claude> @kullanıcı <UUID>');
+    const root=profileDir(name,network);
+    const db=client(root,network);
+    try {
+      await verifyDevice(db,JSON.parse(read(path.join(root,'profile.json'))));
+      const peers=(await data(db.rpc('gk_friends'))).filter(p=>'@'+p.handle===handle);
+      if(peers.length!==1 || !uuid.test(peers[0].contact))fail('Onaylı kişi bulunamadı.');
+      let text='';
+      process.stdin.setEncoding('utf8');
+      for await(const part of process.stdin){
+        text+=part;
+        if(text.length>8000)fail('İleti çok uzun.');
+      }
+      try{validateBody(text);}catch{fail('İleti 1–4000 karakter olmalı.');}
+      const saved=await data(db.rpc('gk_send_text',{p_id:id,p_contact:peers[0].contact,p_body:text}));
+      if(saved!==id.toLowerCase())fail('İleti kimliği doğrulanamadı.');
+      return console.log('GÖNDERİLDİ '+saved);
+    } finally {await db.auth.stopAutoRefresh();}
+  }
+  const control=['status','stop','worker','disconnect','supervise','inbox','supervise-inbox','start-at-login','no-start-at-login','receive'].includes(cmd);
   if(!control&&!['codex','claude','monitor','ack'].includes(cmd))fail(usage);
   if(control&&args.length!==1 || cmd==='ack'&&(args.length!==1||!uuid.test(args[0])))fail(usage);
   if(!control&&cmd!=='ack'&&args.length&&!(args.length===1&&['--stdin','--no-open','--code'].includes(args[0]))&&
@@ -298,17 +310,30 @@ async function main(argv) {
   const stop=path.join(root,'stop');
   if(cmd==='status')return console.log(JSON.stringify({agent,paired:fs.existsSync(cfgFile),...state(root)}));
   if(cmd==='stop') {write(stop,'stop');return console.log('Durdurma istendi.');}
+  if(cmd==='start-at-login'||cmd==='no-start-at-login'){
+    if(cmd==='start-at-login' && process.platform==='darwin' && fs.existsSync(cfgFile))install(root);
+    setLogin(root,agent,network,cmd==='start-at-login');
+    return console.log(cmd==='start-at-login'?'Sonraki oturum açılışında başlayacak.':'Başlangıçtan kaldırıldı.');
+  }
+  if(cmd==='supervise'||cmd==='supervise-inbox')
+    return supervise(root,agent,network,cmd==='supervise'?'worker':'inbox');
   const db=client(root,network);
   let unlock;
   try {
-    if(['ack','worker'].includes(cmd)){
+    if(['ack','worker','inbox'].includes(cmd)){
       const cfg=await verifyDevice(db,JSON.parse(read(cfgFile)));
       if(cmd==='ack')return await ack(db,root,cfg,args[0]);
       if(fs.existsSync(stop))return;
-      return await listen(db,root,cfg,agent,false);
+      return await listen(db,root,cfg,cmd==='inbox'?'inbox':agent);
     }
     unlock=await lockfile.lock(path.join(root,'setup'),{realpath:false});
-    if(state(root).active || await lockfile.check(path.join(root,'listener'),{realpath:false,stale:20000})) {
+    const attached=cmd==='monitor' && (!args.length||args[0]==='--no-open') && state(root).mode==='inbox';
+    if(attached){
+      const cfg=await verifyDevice(db,JSON.parse(read(cfgFile)));
+      await unlock();unlock=null;
+      return await monitor(db,root,cfg,{read,write});
+    }
+    if(state(root).active || await running(root) || await lockfile.check(path.join(root,'listener'),{realpath:false,stale:20000})) {
       if((args.length&&args[0]!=='--no-open')||cmd==='disconnect'||state(root).mode!==cmd||!state(root).connected)fail('Bu ajan için bir alıcı çalışıyor. Önce durdur.');
       return console.log('Agent Inbox zaten bağlı.');
     }
@@ -316,21 +341,24 @@ async function main(argv) {
       const {error}=await db.auth.signOut({scope:'local'});
       if(error)fail('Oturum kapatılamadı.');
       fs.rmSync(cfgFile,{force:true});
+      if(process.platform==='darwin')setLogin(root,agent,network,false);
       return console.log('Bu kurulumun oturumu kapandı.');
     }
     if(cmd==='claude'&&!await checkClaude())fail('Claude Code CLI oturumu açık değil. Claude Desktop içinde Monitor seçeneğini kullan.');
-    const cfg=await enroll(db,root,agent,args,network);
+    const cfg=cmd==='receive'?await verifyDevice(db,JSON.parse(read(cfgFile))):await enroll(db,root,agent,args,network);
     const runner=install(root);
     fs.rmSync(stop,{force:true});
     const {error}=await db.rpc('gk_enable_text');
     if(error)fail('Metin alımı doğrulanamadı.');
     if(cmd==='monitor'){
+      await db.auth.stopAutoRefresh();
+      await launch(root,agent,runner,network,true);
       await unlock();unlock=null;
-      return await listen(db,root,cfg,agent,true);
+      return await monitor(db,root,cfg,{read,write});
     }
-    const thread=agent==='codex'?await codex(root,'init'):null;
+    const thread=agent==='codex'&&cmd!=='receive'?await codex(root,'init'):null;
     await db.auth.stopAutoRefresh();
-    await launch(root,agent,runner,network);
+    await launch(root,agent,runner,network,cmd==='receive');
     console.log('Agent Inbox bağlı.'+(thread?' codex://threads/'+thread:''));
   } finally {
     await unlock?.();

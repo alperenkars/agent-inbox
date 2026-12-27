@@ -71,7 +71,7 @@ function startMonitor(user) {
 function loopback(root) {
   const contact = randomUUID();
   const rows = new Map();
-  const state = {accepted: true, ambiguous: false, enabled: false, subscriptions: 0, attempts: 0, heartbeats: 0};
+  const state = {accepted: true, auto: false, ambiguous: false, enabled: false, subscriptions: 0, attempts: 0, heartbeats: 0};
   const otherContact = randomUUID();
   let subscription;
   const server = Bun.serve({
@@ -95,8 +95,19 @@ function loopback(root) {
         }
         if (route === 'gk_events' && url.searchParams.get('recipient') === 'eq.' + receiver.id &&
             url.searchParams.get('delivered_at') === 'is.null') {
-          const pending = [...rows.values()].filter(row => !row.delivered_at);
+          const pending = [...rows.values()].filter(row => !row.delivered_at && !row.received_at);
           return Response.json(pending);
+        }
+        if (route === 'gk_receive') {
+          for (const id of args.p_ids) rows.get(id).received_at ||= new Date().toISOString();
+          return Response.json(args.p_ids.length);
+        }
+        if (route === 'gk_model_pending') {
+          return Response.json([...rows.values()].filter(row => row.received_at && !row.delivered_at && state.accepted && state.auto));
+        }
+        if (route === 'gk_model_allowed') {
+          const row = rows.get(args.p_id);
+          return Response.json(Boolean(row?.received_at && !row.delivered_at && state.accepted && state.auto));
         }
         if (route === 'gk_ack' && rows.has(args.p_id)) {
           rows.get(args.p_id).delivered_at ||= new Date().toISOString();
@@ -196,6 +207,7 @@ async function main() {
     assert.equal(state.attempts, 0, 'An alias/handle collision must block delivery');
     state.ambiguous = false;
 
+    state.auto = true; // Explicit opt-in for this contact before either message.
     monitor = startMonitor(receiver);
     await monitor.waitFor(() => state.enabled && state.subscriptions === 1);
     const body = "Özet 🧩\nİkinci satır: 'tırnak', \`code\`, $(echo literal)\n";
@@ -206,6 +218,7 @@ async function main() {
     assert.deepEqual(await monitor.next(), event);
     await send();
     assert.equal(rows.size, 1, 'A retry must preserve the message ID');
+    assert.ok(rows.get(id).received_at, 'A device receipt must precede model processing');
     assert.equal(rows.get(id).delivered_at, null, 'Printing a message must not acknowledge it');
     assert.equal(JSON.parse(await run(sender, ['receipt',id])).status, 'stored');
     await monitor.stop();

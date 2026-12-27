@@ -9,7 +9,7 @@ const crypto = require('node:crypto');
 // network calls, timers or messages beyond the in-memory request recorder.
 const code = fs.readFileSync(path.join(__dirname,'../chat/chat.js'),'utf8');
 const html = fs.readFileSync(path.join(__dirname,'../chat/index.html'),'utf8');
-function fixture() {
+function fixture(directRequest) {
   const nodes = {}, calls = [], storage = new Map();
   function node(tag) {
     return {tag,children:[],value:'',style:{},scrollTop:0,clientHeight:100,scrollHeight:100,
@@ -34,6 +34,7 @@ function fixture() {
       calls.push({url,body});
       return {ok:true,json:async()=>url==='/api/history'?{messages:[],more:false}:{id:body.id}};
     }});
+  if (directRequest) scope.window.agentInboxDirect={connect(){},request:directRequest,storage:scope.localStorage};
   const evaluate=source=>vm.runInContext(source,scope);
   evaluate(code);
   evaluate("token='local-fixture';me={handle:'tester'};directory=[{contact:'one',handle:'first',name:'first'},{contact:'two',handle:'second',name:'second'}];current=roomFor('one');");
@@ -91,6 +92,65 @@ test('per-person unread state survives leaving a room, and data never becomes HT
   assert.equal(children[1].tag,'a');
   assert.equal(children[1].rel,'noreferrer noopener');
   assert.equal(calls.length,0);
+});
+
+test('message stamps distinguish storage, device delivery and model processing without downgrades',()=>{
+  const {evaluate,nodes}=fixture();
+  const stamp=()=>nodes.timeline.children.at(-1).firstElementChild.children.at(-1);
+  evaluate("const outgoing={id:'id',contact:'one',mine:true,text:'test',at:new Date().toISOString()};acceptEvent({type:'message',message:outgoing})");
+  assert.equal(stamp().title,'Sunucuya kaydedildi');
+  assert.equal(stamp().children.at(-1).firstElementChild.href,'#ok');
+  evaluate("acceptEvent({type:'message',message:{...outgoing,receivedAt:outgoing.at}});acceptEvent({type:'message',message:outgoing})");
+  assert.equal(stamp().title,'Cihaza ulaştı');
+  assert.equal(stamp().children.at(-1).firstElementChild.href,'#delivered');
+  evaluate("acceptEvent({type:'message',message:{...outgoing,deliveredAt:outgoing.at}});acceptEvent({type:'message',message:outgoing})");
+  assert.equal(stamp().role,'img');
+  assert.match(stamp()['aria-label'],/^Ajan işledi/);
+});
+
+test('contact switch never applies old responses to another person and handles save failure',async()=>{
+  const initial=Promise.withResolvers(),requests=[];
+  const {nodes,evaluate}=fixture(async(action,args)=>{
+    requests.push([action,args.contact,args.enabled]);
+    if(action==='getAuto') return args.contact==='one'?initial.promise:false;
+    if(!args.enabled) throw Error();
+    return true;
+  });
+  const control=nodes['auto-forward'];
+  nodes.who.onclick();
+  await new Promise(setImmediate);
+  assert.equal(control.disabled,true);
+  nodes.dismiss.onclick();
+  evaluate("current=roomFor('two')");
+  nodes.details.onclick();
+  await new Promise(setImmediate);
+  initial.resolve(true);
+  await new Promise(setImmediate);
+  assert.equal(control.disabled,false);
+  assert.equal(control.checked,false);
+  control.checked=true;
+  await control.onchange();
+  assert.deepEqual(requests.at(-1),['setAuto','two',true]);
+  control.checked=false;
+  await control.onchange();
+  assert.deepEqual(requests.at(-1),['setAuto','two',false]);
+  assert.equal(control.checked,true);
+  assert.ok(nodes['edit-error'].textContent);
+  nodes.dismiss.onclick();
+  nodes.who.onclick();
+  assert.equal(control.checked,false);
+  assert.equal(control.disabled,true);
+});
+
+test('contact switch stays hidden on legacy local bridges and pre-014 hosts',async()=>{
+  for(const request of [undefined,async()=>null]) {
+    const {nodes,calls}=fixture(request);
+    nodes.details.onclick();
+    await new Promise(setImmediate);
+    assert.equal(nodes['auto-option'].hidden,true);
+    assert.equal(nodes['auto-forward'].disabled,true);
+    assert.equal(calls.length,0);
+  }
 });
 
 function openPicker(ui,body) {
@@ -180,9 +240,9 @@ function connectionFixture() {
   return {...ui,state};
 }
 
-test('only one switch, private live status is distinct from sharing and reconnecting',async()=>{
+test('only one switch in the main inbox, private live status is distinct from sharing and reconnecting',async()=>{
   const {nodes,calls,evaluate,state}=connectionFixture();
-  assert.equal(html.match(/role="switch"/g).length,1);
+  assert.equal(html.split('</main>')[0].match(/role="switch"/g).length,1);
   assert.equal(nodes.connection['aria-checked'],'true');
   assert.equal(nodes.status.textContent,'Çevrim içi');
   assert.match(nodes.connection.title,/gizli/);

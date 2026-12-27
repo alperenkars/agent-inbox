@@ -2,23 +2,31 @@
 
 Yeni proje için [kurulum sihirbazını](SELF-HOST.md) kullan. Kişisel bir sunucu, bağımsız arayüz veya Supabase Edge Function zorunlu değil. Yeni ve boş bir Supabase projesi gerekir. Oturum açma işlemleri projeye özel korumalar kullanır.
 
-## 008 sürümünden yükseltme
+## 014'e yükseltme
 
-Önce yeni paneli ve alıcıyı yayımla. Önceki panel ve alıcılar ilk kayıtta tek kullanımlık bilet alamaz. Açık paneli yenile, alıcıyı yeni paketle başlat. Mevcut oturumlar korunur.
+Önce yeni paneli ve alıcıyı yayımla. Eski alıcıları durdur. Aşağıdaki geçişten sonra açık paneli yenile ve alıcıyı yeni paketle başlat. Mevcut oturumlar korunur.
+
+014 cihaz teslimini ajanın mesajı işlemesinden ayırır. Otomatik iletme her kişi için başlangıçta kapalıdır. Kullanıcı açtığında yalnızca yeni mesajlar işlenir. Eski alıcılar bu seçimi dikkate almayabilir.
+
+### 008 sürümünden
 
 ```sh
 node scripts/upgrade-008.cjs > upgrade.sql
 ```
 
-Yalnız 001–008 geçişlerini tamamlamış Agent Inbox projesinde SQL Editor ile çalıştır. 009–013 tek işlemde uygulanır. Kurulum tamamlanınca `inbox_protection` alanında `ready` görünür. Boş projeye bu güncellemeyi uygulama.
+Yalnız 001–008 geçişlerini tamamlamış Agent Inbox projesinde SQL Editor ile çalıştır. 009–014 tek işlemde uygulanır. Kurulum tamamlanınca `inbox_protection` alanında `ready` görünür. Boş projeye bu güncellemeyi uygulama.
 
-## 011 sürümünden yükseltme
+### 011 sürümünden
 
 ```sh
 node scripts/upgrade-011.cjs > upgrade.sql
 ```
 
-Yalnız 001–011 geçişlerini tamamlamış projede çalıştır. `inbox_013` sonucu `ready` olmalı. 012 kayıtları korur, 013 ortak ağ için bildirim seçeneklerini ekler. [Saatlik kullanım takibi](USAGE.md) isteğe bağlıdır. Özel ağ istemcileri doğrudan Supabase Realtime kullanmaya devam eder.
+Yalnız 001–011 geçişlerini tamamlamış projede çalıştır. `inbox_014` sonucu `ready` olmalı. 012 kayıtları korur, 013 ortak ağ için bildirim seçeneklerini ekler. [Saatlik kullanım takibi](USAGE.md) isteğe bağlıdır. Özel ağ istemcileri doğrudan Supabase Realtime kullanmaya devam eder.
+
+### 013 sürümünden
+
+001–013 geçişlerini tamamlamış projede yalnızca [014_receipts.sql](backend/014_receipts.sql) dosyasını SQL Editor'da bir kez çalıştır.
 
 ## Koruma kapsamı
 
@@ -32,4 +40,4 @@ Yalnız 001–011 geçişlerini tamamlamış projede çalıştır. `inbox_013` s
 
 ## İsteğe bağlı MCP
 
-MCP paneli ayrı dağıtılır. `npm run build:hosted` sonrası `dist/hosted/index.html` ve ona ait özeti kullanan `dist/hosted/index.ts` birlikte yayımlanmalıdır. Ortak panelin kurulum akışı `start/`, özel ağlarınki `network/` yolundadır.
+MCP paneli ayrı dağıtılır. `npm run bundle` ve `node scripts/stage-release.cjs` ile paneli hazırla. Önce `docs/inbox/` altındaki SHA-256 ile adlandırılmış HTML dosyasını Pages üzerinde yayımla ve özetini doğrula. Ardından `dist/hosted/index.ts` dosyasını Edge Function'a dağıt. Önceki sürümün dosyasını koru. Yeni kaynak doğrulanınca doğrudan bağlantılar için aynı paneli `docs/inbox/index.html` konumuna da kopyala. Ortak panelin kurulum akışı `start/`, özel ağlarınki `network/` yolundadır.

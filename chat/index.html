@@ -98,10 +98,12 @@
   <form id="edit">
     <label for="alias">Rehberdeki adı</label>
     <div class="editing"><input id="alias" placeholder="Kişiye bir ad ver" autocomplete="off"><button class="primary">Kaydet</button></div>
+    <label id="auto-option" hidden>Ajana otomatik ilet<input id="auto-forward" type="checkbox" role="switch" aria-describedby="auto-note" disabled></label>
+    <p id="auto-note" class="fine" hidden>Yeni mesajlar model kotanı kullanabilir.</p>
     <p id="edit-error" role="alert"></p>
   </form>
   <p class="legend"><svg><use href="#ok"/></svg> Sunucuya kaydedildi</p>
-  <p class="legend"><svg><use href="#delivered"/></svg> Karşı agent aldı</p>
-  <p class="fine">İki tik, kişinin mesajı okuduğu anlamına gelmez.</p>
+  <p class="legend"><svg><use href="#delivered"/></svg> Cihaza ulaştı</p>
+  <p class="legend"><svg class="processed"><use href="#delivered"/></svg> Ajan işledi</p>
 </dialog>
 </body></html>

@@ -21,7 +21,25 @@ select reported_percent from gk_private.limits where singleton;
 
 Son başarılı ölçüm iki saatten eskiyse veya boşsa `status` ile Cron geçmişini kontrol et. `missing_token`, `invalid_token` ve `access_denied` için Vault adını, süreyi ve izinleri gözden geçir. `unsafe_access` için istemci rollerinin Vault okuma ve ilgili şemalara nesne ekleme izinlerini incele. `invalid_subscription` için organizasyon kimliğini ve Free planı doğrula. Diğer hatalarda son geçerli ölçüm saklanır. Tabloya yanıt gövdeleri ve hata metinleri yazılmaz.
 
-Görev, sabit `https://api.supabase.com` adresine yedi GET isteği yapar. Anahtar Cron komutuna veya bir HTTP kuyruğuna yazılmaz. Veritabanında sorgu parametresi veya HTTP başlığı kaydeden hata ayıklama araçlarını açma. [pgsql-http](https://github.com/pramsey/pgsql-http/blob/master/http.c) GET yönlendirmelerini izler. [libcurl](https://curl.se/libcurl/c/CURLOPT_HTTPHEADER.html) farklı hedeflere yetki başlığı aktarımını sınırlar. Tüm yönlendirmeleri reddetmen gerekiyorsa aşağıdaki Node seçeneğini kullan.
+### Yönetim API’si henüz açık değilse
+
+Supabase’in [deneysel kullanım API’si](https://supabase.com/docs/reference/api/v2-get-organization-usage-meter) `403 This endpoint is not available yet` döndürebilir. Bu durumda erişimi genişletme. Veri çıkışını ve Edge Function kullanımını **Usage** ekranından kontrol et.
+
+`configure_meter` çağrısından sonra [scripts/meter-local.sql](scripts/meter-local.sql) dosyasını çalıştır. Aynı saatlik görev önce yerel ölçümü kaydeder, ardından Yönetim API’sini tekrar dener. `configure_meter` ile görevi yeniden kurarsan bu dosyayı tekrar çalıştır.
+
+```sql
+select gk_private.refresh_meters();
+select * from gk_private.local_meter;
+select last_success, status from gk_private.meter;
+```
+
+`local_meter` yalnızca son örneği tutar. Veritabanı boyutu, UTC ayındaki olaylar ve o anda etkin Agent Inbox bağlantıları kendi sınırlarının yüzdesiyle gösterilir. Bu üç sınırın %80’inde mevcut kayıt denetimi devreye girer. Yoğunluk düşünce yerel engel kalkar. Son 30 günde oturum açan hesapların 50 bine oranı yaklaşık bir göstergedir. Bu değer kaydı durdurmaz. Okunamayan veya sınırsız alanlar boş kalır.
+
+Yerel örnek, Supabase’in fatura dönemindeki toplam trafiğini ve aktif kullanıcı sayısını doğrulamaz. API erişimi gelene kadar `meter.status` alanında `access_denied` görülebilir.
+
+### Erişim ve kaldırma
+
+Görev, sabit `https://api.supabase.com` adresine en fazla yedi GET isteği yapar. Anahtar Cron komutuna veya bir HTTP kuyruğuna yazılmaz. Veritabanında sorgu parametresi veya HTTP başlığı kaydeden hata ayıklama araçlarını açma. [pgsql-http](https://github.com/pramsey/pgsql-http/blob/master/http.c) GET yönlendirmelerini izler. [libcurl](https://curl.se/libcurl/c/CURLOPT_HTTPHEADER.html) farklı hedeflere yetki başlığı aktarımını sınırlar. Tüm yönlendirmeleri reddetmen gerekiyorsa aşağıdaki Node seçeneğini kullan.
 
 Görevi kaldırmak için `select cron.unschedule('agent-inbox-meter');` çalıştır, Vault kaydını sil ve belirteci iptal et. Kayıt duraklatması ayrı yönetilir.
 

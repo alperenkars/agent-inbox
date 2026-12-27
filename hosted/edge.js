@@ -3,11 +3,12 @@
 const supabaseUrl='__PROJECT__';
 const digest='__PANEL_DIGEST__';
 const origin='https://alperenkars.github.io';
-const panelUrl=origin+'/agent-inbox/inbox/index.html';
+// Keep the running function's asset intact while Pages publishes a new build.
+const panelUrl=origin+'/agent-inbox/inbox/'+digest+'.html';
 let cached;
 async function asset() {
   if(cached) return cached;
-  const r=await fetch(panelUrl+'?v='+digest,{redirect:'error',signal:AbortSignal.timeout(7500)});
+  const r=await fetch(panelUrl,{redirect:'error',signal:AbortSignal.timeout(7500)});
   if(!r.ok) throw Error('Unavailable');
   const bytes=await r.arrayBuffer();
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),

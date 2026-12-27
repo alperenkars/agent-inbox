@@ -14,7 +14,7 @@ function fixture(t) {
   const profile = {id:me, handle:'owner'};
   const storage = new Map();
   const calls = [], events = [], channels = [];
-  const state = {peers:[peer,pending], rows:[row], profile, removed:0};
+  const state = {peers:[peer,pending], rows:[row], profile, removed:0, auto:new Set()};
   const client = new PostgrestClient('https://example.invalid', {fetch:async (input, init) => {
     const url = new URL(input);
     const params = Object.fromEntries(url.searchParams);
@@ -23,6 +23,9 @@ function fixture(t) {
     if (url.pathname === '/gk_profiles') {
       assert.deepEqual(params,{select:'id,handle',id:'eq.' + me});
       return Response.json(state.profile);
+    }
+    if (state.legacy && params.select.includes('received_at')) {
+      return Response.json({code:'42703',message:'Column missing'},{status:400});
     }
     if (url.pathname === '/gk_contacts') return Response.json([{id:contact,gk_events:state.rows.slice(0,1)}]);
     assert.equal(url.pathname, '/gk_events');
@@ -55,7 +58,15 @@ function fixture(t) {
       if (name === 'gk_heartbeat' || name === 'gk_visibility') {
         return state.presence?.(name,params) || {data:null};
       }
-      assert.ok(['gk_send','gk_send_text'].includes(name),'panel cannot acknowledge messages');
+      if (name === 'gk_receive') return state.receive?.(params) || {data:params.p_ids.length};
+      if (name === 'gk_auto_contacts') return state.legacy ? {error:{code:'PGRST202'}} : {data:[...state.auto]};
+      if (name === 'gk_set_auto') {
+        if (params.p_contact !== contact) return {error:{code:'42501'}};
+        if (params.p_enabled) state.auto.add(contact);
+        else state.auto.delete(contact);
+        return {data:params.p_enabled};
+      }
+      assert.ok(['gk_send','gk_send_text'].includes(name),'panel cannot acknowledge model processing');
       return state.reply || {data:params.p_id};
     },
     channel() {
@@ -145,6 +156,84 @@ test('hosted send uses one authorized RPC per attempt with a stable ID and no mo
   await assert.rejects(store.send(f.contact,f.row.body,id),e => e.public && !e.public.includes('private'));
   f.state.reply = {data:randomUUID()};
   await assert.rejects(store.send(f.contact,f.row.body,id),/eşleşen/);
+});
+
+test('device receipts batch validated incoming messages once, independent of model processing', async t => {
+  const f = fixture(t), store = await f.open();
+  t.mock.timers.enable({apis:['setTimeout']});
+  const emit = row => f.channels[0].bindings[0].fn({new:row});
+  const receipts = () => f.calls.filter(c=>c.name==='gk_receive').map(c=>c.params.p_ids);
+  const pending = Array.from({length:115},()=>({...f.row,id:randomUUID()}));
+  f.state.rows = pending;
+  await store.snapshot();
+  await store.history(f.contact);
+  for (const row of pending) emit(row);
+  emit({...f.row,sender:f.me,recipient:f.row.sender});
+  emit({...f.row,recipient:randomUUID()});
+  emit({...f.row,received_at:f.row.created_at});
+  emit({...f.row,delivered_at:f.row.created_at});
+  emit({...f.row,received_at:'invalid'});
+  emit({...f.row,body:'\u0000'});
+  assert.deepEqual(receipts(),[]);
+  for (let n=0;n<2;n++) {
+    t.mock.timers.tick(100);
+    await new Promise(setImmediate);
+  }
+  assert.deepEqual(receipts().map(ids=>ids.length),[100,15]);
+  assert.deepEqual(receipts().flat(),pending.map(m=>m.id));
+  await store.snapshot();
+  await store.history(f.contact);
+  emit(pending[90]);
+  t.mock.timers.tick(1000);
+  assert.equal(receipts().length,2);
+  assert.equal(f.calls.some(c=>c.name==='gk_ack' || c.name==='gk_auto_contacts'),false);
+});
+
+test('temporary device receipt failure has bounded retries and pausing clears pending work',async t=>{
+  const f=fixture(t),store=await f.open();
+  t.mock.timers.enable({apis:['setTimeout']});
+  let attempts=0;
+  f.state.receive=()=>{attempts++;return {error:{code:'503'}};};
+  await store.snapshot();
+  for(let n=0;n<5;n++) {
+    t.mock.timers.tick(10000);
+    await new Promise(setImmediate);
+  }
+  assert.equal(attempts,3);
+  await store.snapshot();
+  await store.online(false);
+  t.mock.timers.tick(10000);
+  assert.equal(attempts,3);
+});
+
+test('older panels retain history and model ticks without device receipt RPCs',async t=>{
+  const f=fixture(t),store=await f.open();
+  t.mock.timers.enable({apis:['setTimeout']});
+  f.state.legacy=true;
+  assert.equal((await store.snapshot()).peers[0].last.text,f.row.body);
+  f.row.delivered_at=f.row.created_at;
+  const last=(await store.history(f.contact)).messages[0];
+  assert.equal(last.receivedAt,last.deliveredAt);
+  assert.equal(last.deliveredAt,f.row.delivered_at);
+  assert.equal(await store.getAuto(f.contact),null);
+  t.mock.timers.tick(1000);
+  assert.equal(f.calls.filter(c=>c.params?.select?.includes('received_at')).length,1);
+  assert.equal(f.calls.some(c=>c.name==='gk_receive'),false);
+});
+
+test('automatic model forwarding is explicit, per contact and unavailable offline',async t=>{
+  const f=fixture(t),store=await f.open();
+  assert.equal(await store.getAuto(f.contact),false);
+  await assert.rejects(store.setAuto(f.contact,'yes'),/seçim/);
+  await assert.rejects(store.setAuto(f.pending.contact,true),/ulaşılamadı/);
+  assert.equal(await store.setAuto(f.contact,true),true);
+  assert.equal(await store.getAuto(f.contact),true);
+  assert.equal(await store.getAuto(f.pending.contact),false);
+  assert.equal(await store.setAuto(f.contact,false),false);
+  assert.equal(await store.getAuto(f.contact),false);
+  await store.online(false);
+  await assert.rejects(store.setAuto(f.contact,true),/çevrimdışı/);
+  await assert.rejects(store.getAuto(f.contact),/çevrimdışı/);
 });
 
 test('hosted stream filters participants, refreshes accepted friends and emits receipts separately', async t => {

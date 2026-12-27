@@ -28,6 +28,7 @@ async function data(query) {
 
 function messageOf(row, me) {
   if (!isId(row?.id) || !isId(row.contact) || !isTime(row.created_at) ||
+      (row.received_at != null && !isTime(row.received_at)) ||
       (row.delivered_at != null && !isTime(row.delivered_at)) ||
       !isId(row.sender) || !isId(row.recipient) || row.sender === row.recipient ||
       (row.sender !== me && row.recipient !== me) ||
@@ -35,7 +36,7 @@ function messageOf(row, me) {
   try {
     const {event:id, kind, body, link} = envelope(row);
     return {id, contact:row.contact, kind, text:body ?? link, mine:row.sender === me,
-      at:row.created_at, deliveredAt:row.delivered_at ?? null};
+      at:row.created_at, receivedAt:row.received_at ?? row.delivered_at ?? null, deliveredAt:row.delivered_at ?? null};
   } catch { return null; }
 }
 
@@ -94,6 +95,89 @@ export async function openStore(db, {onChange = () => {}, storage, userId, names
     if (!enabled()) throw issue('Gelen kutusu çevrimdışı. Önce çevrimiçi ol.');
   }
 
+  // A panel acknowledges only the inbound rows it has actually obtained.
+  // The model receipt stays exclusively with the receiver.
+  let receipts = true, receiving = false, receiptTimer, failures = 0;
+  const waiting = new Set(), confirmed = new Set();
+  function clearReceipts() {
+    clearTimeout(receiptTimer);
+    receiptTimer = null;
+    waiting.clear();
+    failures = 0;
+  }
+  function scheduleReceipts() {
+    if (!receipts || !enabled() || receiving || receiptTimer || !waiting.size) return;
+    receiptTimer = setTimeout(flushReceipts, [45,1000,5000][failures]);
+    receiptTimer.unref?.();
+  }
+  async function flushReceipts() {
+    receiptTimer = null;
+    if (!enabled() || !receipts) return;
+    const ids = Array.from(waiting).slice(0,100);
+    if (!ids.length) return;
+    const version = revision;
+    receiving = true;
+    try {
+      const response = db.rpc('gk_receive',{p_ids:ids});
+      const {error,data} = await (response.abortSignal ? response.abortSignal(AbortSignal.timeout(10000)) : response);
+      if (error?.code === 'PGRST202') {
+        receipts = false;
+        return clearReceipts();
+      }
+      if (error || !Number.isSafeInteger(data) || data < 0 || data > ids.length) throw issue('Teslim doğrulanamadı.');
+      failures = 0;
+      for (const id of ids) {
+        waiting.delete(id);
+        confirmed.add(id);
+        if (confirmed.size > 512) confirmed.delete(confirmed.values().next().value);
+      }
+    } catch {
+      // Retry transient errors twice. The next ordinary snapshot can pick
+      // up remaining rows, without a failure-triggered resync loop.
+      if (version === revision && ++failures > 2) clearReceipts();
+    } finally {
+      receiving = false;
+      scheduleReceipts();
+    }
+  }
+  function received(message) {
+    if (!receipts || !enabled() || !message || message.mine || confirmed.has(message.id)) return;
+    if (message.receivedAt) waiting.delete(message.id);
+    else {
+      waiting.add(message.id);
+      scheduleReceipts();
+    }
+  }
+  async function messageRows(build) {
+    if (!receipts) return data(build(fields));
+    const result = await build(fields + ',received_at');
+    if (['42703','PGRST204'].includes(result.error?.code)) {
+      // Older networks don't have device receipts yet.
+      receipts = false;
+      clearReceipts();
+      if (!enabled()) return [];
+      return data(build(fields));
+    }
+    return data(result);
+  }
+  async function getAuto(contact) {
+    requireOnline();
+    if (!isId(contact)) throw issue('Geçersiz kişi.');
+    const result = await db.rpc('gk_auto_contacts');
+    if (result.error?.code === 'PGRST202') return null;
+    const contacts = await data(result);
+    requireOnline();
+    if (!Array.isArray(contacts) || !contacts.every(isId)) throw issue('Ayar alınamadı.');
+    return contacts.includes(contact);
+  }
+  async function setAuto(contact, value) {
+    requireOnline();
+    if (!isId(contact) || typeof value !== 'boolean') throw issue('Geçersiz seçim.');
+    const result = await data(db.rpc('gk_set_auto',{p_contact:contact,p_enabled:value}));
+    if (result !== value) throw issue('Ayar doğrulanamadı.');
+    return result;
+  }
+
   async function directory() {
     const rows = await data(db.rpc('gk_directory'));
     return rows.filter(p => p.relationship === 'accepted' && isId(p.contact) && isHandle(p.handle))
@@ -114,7 +198,7 @@ export async function openStore(db, {onChange = () => {}, storage, userId, names
     const nested = {referencedTable:'gk_events', ascending:false};
     const [peers, rows] = await Promise.all([
       directory(),
-      data(db.from('gk_contacts').select('id,gk_events(' + fields + ')')
+      messageRows(columns => db.from('gk_contacts').select('id,gk_events(' + columns + ')')
         .eq('accepted',true).in('gk_events.kind',['text','link'])
         .order('created_at',nested).order('id',nested).limit(1,nested))
     ]);
@@ -122,6 +206,7 @@ export async function openStore(db, {onChange = () => {}, storage, userId, names
     const latest = new Map(rows.map(row => [row.id, messageOf(row.gk_events?.[0],me)]));
     return {...state(), peers:peers.map(peer => {
       const last = latest.get(peer.contact);
+      if (last?.contact === peer.contact) received(last);
       return {...peer, last:last?.contact === peer.contact ? last : null};
     })};
   }
@@ -139,20 +224,25 @@ export async function openStore(db, {onChange = () => {}, storage, userId, names
     // After a missed burst, the previous page head may be more than one
     // page away. Bridge that gap, without advancing the head on a failed read.
     do {
-      const query = db.from('gk_events').select(fields + ',gk_contacts!inner(accepted)')
+      const rows = await messageRows(columns => {
+        const query = db.from('gk_events').select(columns + ',gk_contacts!inner(accepted)')
         .eq('gk_contacts.accepted',true).eq('contact',contact).in('kind',['text','link'])
         .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(pageSize + 1);
-      if (before != null || beforeId != null) {
-        if (!isTime(before) || !isId(beforeId)) throw issue('Geçersiz geçmiş konumu.');
-        query.or('created_at.lt.' + before + ',and(created_at.eq.' + before + ',id.lt.' + beforeId + ')');
-      }
-      const rows = await data(query);
+        if (before != null || beforeId != null) {
+          if (!isTime(before) || !isId(beforeId)) throw issue('Geçersiz geçmiş konumu.');
+          query.or('created_at.lt.' + before + ',and(created_at.eq.' + before + ',id.lt.' + beforeId + ')');
+        }
+        return query;
+      });
       if (!enabled() || version !== revision) return empty;
       more = rows.length > pageSize;
       const page = rows.slice(0,pageSize);
       for (const row of page) {
         const message = messageOf(row,me);
-        if (message?.contact === contact) messages.push(message);
+        if (message?.contact === contact) {
+          received(message);
+          messages.push(message);
+        }
       }
       if (!previous || !more || page.some(row => row.id === previous)) break;
       const tail = page.at(-1);
@@ -204,6 +294,7 @@ export async function openStore(db, {onChange = () => {}, storage, userId, names
     if (!enabled() || !row || (row.sender !== me && row.recipient !== me)) return;
     if (row.kind === 'accepted') return sync();
     const message = messageOf(row, me);
+    received(message);
     if (message) onChange({type:'message', message});
   }
 
@@ -242,6 +333,7 @@ export async function openStore(db, {onChange = () => {}, storage, userId, names
     }
   }
   async function disconnect() {
+    clearReceipts();
     const old = channel;
     channel = null;
     connected = false;
@@ -322,7 +414,7 @@ export async function openStore(db, {onChange = () => {}, storage, userId, names
     timer = setInterval(heartbeat,35000);
     timer.unref?.();
     globalThis.addEventListener?.('storage',changedStorage);
-    return {snapshot, history, send, alias, rename:alias, online, close};
+    return {snapshot, history, send, alias, rename:alias, online, getAuto, setAuto, close};
   } catch (error) {
     await close();
     throw error;

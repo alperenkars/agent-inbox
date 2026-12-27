@@ -134,3 +134,45 @@ begin
 end $$;
 rollback;
 \echo Meter checks passed with mocked Vault, Cron and Management API.
+
+select gk_private.configure_meter('inbox-test');
+\ir ../scripts/meter-local.sql
+\ir ../scripts/meter-local.sql
+begin;
+set test.scenario='forbidden';
+do $$
+declare
+  r text;
+begin
+  foreach r in array array['anon','authenticated','service_role'] loop
+    assert not has_table_privilege(r, 'gk_private.local_meter','select,insert,update,delete');
+    assert not has_function_privilege(r, 'gk_private.refresh_meters()','execute');
+  end loop;
+  assert (select count(*)=1 from cron.job where jobname='agent-inbox-meter' and
+    schedule='17 * * * *' and command='select gk_private.refresh_meters()');
+  insert into vault.decrypted_secrets values ('agent_inbox_meter','sbp_fc_test_token');
+  update gk_private.event_usage set month_utc=date_trunc('month',now() at time zone 'UTC')::date, events=80000;
+  update gk_private.limits set events_month=100000, connections=200, reported_percent=0;
+  assert gk_private.refresh_meters()='access_denied';
+  assert (select events_pct=80 and connections_pct=trunc(100.0*gk_private.active_connections()/200,4)
+    and database_pct>0 and signins_30d_pct is null from gk_private.local_meter);
+  assert (select reported_percent=0 from gk_private.limits);
+  assert (select last_success is null and status='access_denied' from gk_private.meter);
+  begin
+    perform gk_private.assert_signup_open();
+    assert false, 'Local event limit not enforced';
+  exception when sqlstate 'PT429' then null; end;
+  alter table auth.users add column last_sign_in_at timestamptz;
+  update auth.users set last_sign_in_at=now()-interval '31 days';
+  update auth.users set last_sign_in_at=now() where id=(select id from auth.users limit 1);
+  update gk_private.event_usage set month_utc=month_utc-1;
+  update gk_private.limits set connections=null;
+  set test.scenario='low';
+  assert gk_private.refresh_meters()='ok';
+  assert (select count(*)=1 from gk_private.local_meter);
+  assert (select signins_30d_pct=0.002 and events_pct=0 and connections_pct is null from gk_private.local_meter);
+  assert (select last_success is not null and status='ok' from gk_private.meter);
+  perform gk_private.assert_signup_open();
+end $$;
+rollback;
+\echo Local sample, unavailable billing API and recovery passed.

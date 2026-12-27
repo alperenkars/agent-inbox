@@ -12,6 +12,7 @@ test('panel is self contained, hash pinned, limited to pilot connections and con
   const edge=fs.readFileSync(path.join(base,'index.ts'),'utf8');
   const cfg=require('../docs/config.json');
   assert.ok(edge.includes(digest(html,'hex')));
+  assert.ok(edge.includes("'/agent-inbox/inbox/'+digest+'.html'"));
   for(const tag of ['script','style']){
     const blocks=[...html.matchAll(new RegExp('<'+tag+'>([\\s\\S]+?)</'+tag+'>','g'))];
     assert.equal(blocks.length,1);

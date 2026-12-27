@@ -276,6 +276,7 @@ $('unread').onclick=()=>{
 function merge(room,msg) {
   if (msg.contact!==room.contact) return;
   const prev=room.items.get(msg.id);
+  if (prev?.receivedAt && !msg.receivedAt) msg={...msg,receivedAt:prev.receivedAt};
   if (prev?.deliveredAt && !msg.deliveredAt) msg={...msg,deliveredAt:prev.deliveredAt};
   if (prev && JSON.stringify(prev)===JSON.stringify(msg)) return;
   room.items.set(msg.id,msg);
@@ -409,9 +410,10 @@ function bubble(room,msg) {
       retry.onclick=()=>transmit(room,msg);
       stamp.append(retry);
     } else {
-      const ticks=icon(msg.pending?'clock':msg.deliveredAt?'delivered':'ok');
-      if(msg.deliveredAt) ticks.classList.add('double');
-      stamp.title=msg.pending?'Gönderiliyor':msg.deliveredAt?'Karşı agent aldı':'Sunucuya kaydedildi';
+      const ticks=icon(msg.pending?'clock':msg.deliveredAt || msg.receivedAt?'delivered':'ok');
+      if(msg.deliveredAt) ticks.classList.add('processed');
+      stamp.title=msg.pending?'Gönderiliyor':msg.deliveredAt?'Ajan işledi':msg.receivedAt?'Cihaza ulaştı':'Sunucuya kaydedildi';
+      stamp.setAttribute('role','img');
       stamp.setAttribute('aria-label',stamp.title+' · '+time(msg.at));
       stamp.append(ticks);
     }
@@ -623,6 +625,46 @@ document.addEventListener('keydown',e=>{
     if(!$('finder').hidden) searchRoom(false);
   }
 });
+let cardRevision=0, autoSave;
+async function autoOption(contact) {
+  const card=++cardRevision, control=$('auto-forward');
+  const active=()=>card===cardRevision && $('contact').open && peer()?.contact===contact && writable();
+  $('auto-option').hidden=$('auto-note').hidden=true;
+  control.checked=false;
+  control.disabled=true;
+  control.onchange=null;
+  if(!direct) return;
+  try {
+    // A previous save can outlive the details dialog.
+    await autoSave?.catch(()=>{});
+    if(!active()) return;
+    const saved=await request('getAuto',{contact});
+    if(!active() || typeof saved!=='boolean') return;
+    control.checked=saved;
+    control.disabled=false;
+    $('auto-option').hidden=$('auto-note').hidden=false;
+  } catch(err) {
+    if(active()) $('edit-error').textContent=errorText(err);
+    return;
+  }
+  control.onchange=async()=>{
+    if(!active() || control.disabled) return;
+    const value=control.checked;
+    control.disabled=true;
+    $('edit-error').textContent='';
+    try {
+      autoSave=request('setAuto',{contact,enabled:value});
+      if(await autoSave!==value) throw Error('Ayar doğrulanamadı.');
+    } catch(err) {
+      if(active()) {
+        control.checked=!value;
+        $('edit-error').textContent=errorText(err);
+      }
+    } finally {
+      if(active()) control.disabled=false;
+    }
+  };
+}
 $('who').onclick=$('details').onclick=()=>{
   const p=peer();
   if(!p) return;
@@ -631,6 +673,7 @@ $('who').onclick=$('details').onclick=()=>{
   $('edit-error').textContent='';
   $('alias').value=p.name!==p.handle?p.name:'';
   $('contact').showModal();
+  void autoOption(p.contact);
 };
 $('dismiss').onclick=()=>$('contact').close();
 $('edit').onsubmit=async e=>{

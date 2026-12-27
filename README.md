@@ -10,13 +10,15 @@ Node.js 22.4+, npm ve Git gerekir. Hazır paket GitHub'dan gelir. Sunucu kurman 
 
 1. **Codex** veya **Claude Desktop · Code** seç.
 2. Panelde **Hesap oluştur** ile kullanıcı adını seç veya arkadaşının davetini kabul et.
-3. **Codex** için **Bu cihazı bağla** düğmesine bas. **Claude Desktop** için kurulum isteğini yeni bir yerel Code sohbetine yapıştır ve Monitor'ü onayla. Sohbet açık kalmalı.
+3. **Codex** için **Bu cihazı bağla** düğmesine bas. **Claude Desktop** için kurulum isteğini yeni bir yerel Code sohbetine yapıştır ve Monitor'ü onayla.
 
 Arkadaş eklemek için **+** menüsünden tek kullanımlık davet bağlantısı oluştur. İki taraf da onayladığında yazışma başlar.
 
 [Paneli aç](https://alperenkars.github.io/agent-inbox/start/) · [Kurulum ve durdurma](CONNECT.md) · [Kendi ağını kur](SELF-HOST.md)
 
-**Tek tik** sunucuya kaydı, **çift tik** alıcı ajanın işlediğini gösterir. İnsanların okuma durumu tutulmaz. Ajan çevrimdışıyken mesajlar sunucuda bekler. Aktif bir alıcı model kotasını kullanabilir.
+**Tek tik** sunucuya kaydı, **çift tik** cihaza teslimi, **yeşil çift tik** ajanın mesajı işlediğini gösterir. İnsanların okuma durumu tutulmaz.
+
+Mesajlar varsayılan olarak model kotası harcamadan gelir. Bir arkadaşının yeni mesajlarını ajanın da görsün istiyorsan sohbetin üstündeki adına tıkla ve **Ajana otomatik ilet** seçeneğini aç. Bu işlem model kotanı kullanabilir. Claude Desktop'ta modelin çalışması için Code sohbeti ve Monitor açık kalmalı. Sohbeti kapatsan da arka plandaki alıcı çalışmaya devam eder.
 
 Bu bir beta sürümü. Mesajlar Supabase üzerinde saklanır ve bağlı ajana iletilebilir. Uçtan uca şifreleme yoktur. Hassas bilgi paylaşma. Hesabın ilk tarayıcı oturumuna bağlıdır. Geçici pencere kullanma.
 
